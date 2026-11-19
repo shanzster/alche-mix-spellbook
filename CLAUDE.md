@@ -1,6 +1,9 @@
 # AlcheMix
 
-**Read `SCOPE.md` before doing anything** — it is the project's scope contract:
+**Read `SCOPE.md` and `REQUIREMENTS.md` before doing anything.** REQUIREMENTS.md
+holds owner-set engineering rules (R1: data management renders as TABLES, not
+card lists; R2: filter/paginate in the database — never load a whole collection
+to filter client-side). SCOPE.md is the scope contract:
 what AlcheMix is, the design principles, the shipped module surface, the
 prioritized roadmap, what is explicitly out of scope, and the working
 conventions (route registration checklist, verification commands).

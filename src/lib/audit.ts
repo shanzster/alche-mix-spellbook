@@ -7,11 +7,21 @@
  * never break the action that triggered it, so `logAudit` swallows its errors.
  *
  * Firestore (deploy rules): `auditLog/{autoId}` — create by admin/school-admin,
- * read by super admin only, never updated or deleted (tamper-evident).
+ * read by the super admin, or by a school admin for entries stamped with their
+ * own schoolId; never updated or deleted (tamper-evident).
  */
 import { useEffect, useState } from "react";
 import {
-  addDoc, collection, limit as fbLimit, onSnapshot, orderBy, query, serverTimestamp,
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  limit as fbLimit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  where,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -31,6 +41,22 @@ export interface AuditEntry {
   targetId?: string;
   targetLabel?: string;
   details?: Record<string, unknown>;
+  /** Tenant stamp — lets a school admin read their own school's trail. */
+  schoolId?: string | null;
+}
+
+// The actor's schoolId, fetched once per session (audit writes are rare, but
+// there's no need to re-read the profile on every one).
+let actorSchoolId: Promise<string | null> | null = null;
+let actorSchoolIdUid: string | null = null;
+function getActorSchoolId(uid: string): Promise<string | null> {
+  if (!actorSchoolId || actorSchoolIdUid !== uid) {
+    actorSchoolIdUid = uid;
+    actorSchoolId = getDoc(doc(db, "users", uid))
+      .then((s) => (s.data()?.schoolId as string | undefined) ?? null)
+      .catch(() => null);
+  }
+  return actorSchoolId;
 }
 
 /**
@@ -44,12 +70,16 @@ export async function logAudit(
 ): Promise<void> {
   try {
     const u = auth.currentUser;
+    const schoolId = u ? await getActorSchoolId(u.uid) : null;
     await addDoc(collection(db, "auditLog"), {
       at: serverTimestamp(),
       actorUid: u?.uid ?? "unknown",
       actorEmail: u?.email ?? null,
+      schoolId,
       action,
-      ...(target ? { targetType: target.type, targetId: target.id, targetLabel: target.label ?? null } : {}),
+      ...(target
+        ? { targetType: target.type, targetId: target.id, targetLabel: target.label ?? null }
+        : {}),
       ...(details ? { details } : {}),
     });
   } catch (err) {
@@ -65,9 +95,50 @@ export function useAuditLog(max = 100) {
     const q = query(collection(db, "auditLog"), orderBy("at", "desc"), fbLimit(max));
     return onSnapshot(
       q,
-      (snap) => { setEntries(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditEntry, "id">) }))); setLoading(false); },
-      (err) => { console.error("useAuditLog:", err); setLoading(false); },
+      (snap) => {
+        setEntries(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditEntry, "id">) })));
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useAuditLog:", err);
+        setLoading(false);
+      },
     );
   }, [max]);
+  return { entries, loading };
+}
+
+/**
+ * A school admin's own audit trail — entries stamped with their schoolId
+ * (filtered in the database per R2; rules only admit matching docs). Sorted
+ * client-side because an equality filter + orderBy would need a composite
+ * index; the per-school slice is small. Entries from before schoolId
+ * stamping existed (2026-11-16) are super-admin-visible only.
+ */
+// TODO: add a composite index (schoolId ASC, at DESC) so this can orderBy+limit
+// in the database instead of over-fetching 500 docs and sorting client-side.
+export function useSchoolAuditLog(schoolId: string | undefined, max = 100) {
+  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!schoolId) {
+      setLoading(false);
+      return;
+    }
+    const q = query(collection(db, "auditLog"), where("schoolId", "==", schoolId), fbLimit(500));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const rows = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditEntry, "id">) }));
+        rows.sort((a, b) => (b.at?.seconds ?? 0) - (a.at?.seconds ?? 0));
+        setEntries(rows.slice(0, max));
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useSchoolAuditLog:", err);
+        setLoading(false);
+      },
+    );
+  }, [schoolId, max]);
   return { entries, loading };
 }

@@ -7,7 +7,7 @@
 > order), that file is the *noun* view (what data exists). If code and this file
 > disagree, the code wins — update both in the same commit.
 >
-> Last verified against the code: 2026-10-14.
+> Last verified against the code: 2026-11-11.
 
 ---
 
@@ -16,8 +16,20 @@
 > SCHOOLS + school codes, **school admins** run each school, **teachers** join via
 > the school code and create classes, **students** request a class and the teacher
 > accepts. Full design + flows: `docs/SCHOOL_MULTITENANCY.md`. The §0 table below
-> is the ORIGINAL single-tenant audit, kept for history; the grade-export gap
-> (step 10) is still open.
+> is the ORIGINAL single-tenant audit, kept for history.
+>
+> **Update (2026-10-28): weighted grading + school console shipped.** The
+> teacher gradebook is now the **DepEd K-12 weighted model** (WW/PT/QA × 4
+> quarters, `classes/{id}.grading` config **D4** + raw marks on
+> `users/{uid}.weightedScores` **D2**, grades computed never stored —
+> `lib/grading.ts`); enrolment is **request → teacher accept** (**D13**, not
+> instant `joinClass`); teachers are normally **provisioned by the school
+> admin** (`createTeacherAccount` — auto-approved, a class auto-created so a
+> join code exists day one); the school-admin console `/school` (6 modules) and
+> super-admin console `/admin` (8 sections, incl. Data & Backups **D15** and
+> the audit log **D14**) are live; grade **CSV export is DONE**; the student
+> `/school-login` door was retired (redirects to `/login`). §1 below reflects
+> all of this.
 
 ## 0. The proposed flow vs. the real system
 
@@ -52,30 +64,52 @@ export feature, and (7) duels being benched. See §3 for the fixes.
 
 ## 1. The actual lifecycle flow
 
-Actors: **E1** student · **E2** teacher · **E2b** admin · **E5** Firebase.
+Actors: **E1** student · **E2** teacher · **E2b** super admin ·
+**E2c** school admin · **E5** Firebase.
 
-### A. Teacher onboarding (precedes everything)
-1. Teacher signs up — `/signup?role=teacher` or `/teacher/login` → `AuthDoor` →
-   `signUpWithEmail(…, "teacher")` → `users/{uid}` **D2** with `role:"teacher"`,
-   `status:"pending"`.
-2. Teacher is gated into identity verification (`RequireRole` → `TeacherVerification`):
-   uploads ID + selfie → `verifications/{uid}` **D7**; face-match runs.
-3. **Admin** reviews at `/admin` → flips `users/{uid}.status` to `approved`.
-   *(This — approval — is the admin's actual role in the loop, not code creation.)*
+### A0. School provisioning (super admin — precedes everything)
+0. Super admin (email allowlist — `ADMIN_EMAILS` in `src/lib/admin.ts`,
+   mirrored in `firestore.rules` `isAdmin()`) opens `/admin` → **New school**
+   collects the school name AND the school admin's name/email/password →
+   `createSchoolWithAdmin()` writes `schools/{id}` **D11** (+ 6-char school
+   code), `schoolAdminInvites/{email}` **D12**, and mints the admin's real Auth
+   account on a throwaway secondary Firebase app. Audited to **D14**. The school
+   admin signs in at `/school/signin`.
+
+### A. Teacher onboarding — **school admin provisions**
+1. School admin opens `/school` → Teachers → **Add teacher** (name + email +
+   password) → `createTeacherAccount()`: writes `teacherInvites/{email}` **D16**
+   + `schools.teacherEmails[]` **D11**, creates the Auth account (secondary-app
+   pattern), profile `users/{uid}` **D2** with `role:"teacher"`,
+   `status:"approved"`, `schoolId` + `schoolCode` stamped — and **auto-creates a
+   class** **D4** so a shareable join code exists from day one.
+2. *(Legacy path, still wired:)* a self-signed-up teacher
+   (`/signup?role=teacher`) lands `status:"pending"`, is gated into
+   `TeacherVerification` (ID + selfie → `verifications/{uid}` **D7**,
+   face-match), and waits for approval at `/admin` (or `/school` Teachers).
+3. Teacher signs in at `/teacher/login` (role-locked `TechLogin`) → `/teacher`.
 
 ### B. Class + code creation — **the teacher does this**
-4. Approved teacher opens `/teacher` → `createClass(teacherId, name)` writes
-   `classes/{CODE}` **D4** with a 6-char `joinCode` (`joinCodeExpiresAt` = +30 days).
-   The doc id is the original code; the active code lives in `joinCode` and can be
-   `regenerateJoinCode()`-ed (old code dies instantly).
-5. Teacher shares the code with the class (verbally / on the board — no in-app send).
+4. Teacher opens `/teacher` → `createClass(teacherId, name)` writes
+   `classes/{CODE}` **D4** (stamped with the teacher's `schoolId`) with a 6-char
+   `joinCode` (`joinCodeExpiresAt` = +30 days). The doc id is the original code;
+   the active code lives in `joinCode` and can be `regenerateJoinCode()`-ed
+   (old code dies instantly).
+5. Teacher shares the **class code** with the class (verbally / on the board —
+   no in-app send). The **school code** (D11) is for onboarding teachers, never
+   students.
 
-### C. Student enrolment
-6. Student goes to `/school-signup` (or `/school-login`) → `SchoolDoor`.
+### C. Student enrolment — **request → teacher accept**
+6. Student goes to `/school-signup` → `SchoolDoor`. (`/school-login` is retired —
+   it redirects to `/login`; returning students just sign in there.)
 7. As they type the 6 chars, `resolveClassByCode()` looks up **D4** live and shows
-   *which class* they're about to join (found / missing / expired / unverified).
-8. On auth, `joinClass()` writes `classes/{CODE}/roster/{uid}` **D5** and stamps
-   `users/{uid}.classId/.className` **D2**. The student lands on `/app`.
+   *which class* they're about to join (found / missing / expired / archived).
+8. On auth, `requestToJoinClass()` writes `classes/{ID}/requests/{uid}` **D13**
+   and stamps `users/{uid}.pendingClassId/.pendingClassName` **D2**. The teacher
+   accepts in `/teacher` (`acceptJoinRequest`) → roster entry **D5** + the
+   student's `classId`/`className` stamp. `schoolId` self-heals onto the student
+   on their next sign-in (`ensureUserProfile` reads the class doc) — that's what
+   makes them visible to the school admin.
 
 ### D. Student learning (the daily use)
 9. Student works through modules (§1.2). Engagement → `practice.*`; game bests →
@@ -98,34 +132,61 @@ Actors: **E1** student · **E2** teacher · **E2b** admin · **E5** Firebase.
     client rewrites the authoritative serialized `DuelState` in turn; winner + payout
     settle once (localStorage dedupe **D8**). **Hidden from nav today** (`ARCADE_HIDDEN`).
 
-### G. Grading & reporting
-15. Teacher opens a student in `/teacher` gradebook → `getStudentGrades()` →
-    `setStudentGrade(uid, topic, {score,outOf,feedback}, mastery)` → `users/{uid}.grades`
-    + `.mastery` **D2**. These are the **only real grades** (practice/trials are not grades).
-16. Student sees them at `/app` (the Bench): `grades` render as `score/outOf (%)` per
-    topic, `mastery` as a labelled badge. (`src/routes/app.tsx`.)
-17. **Export (formatted report): not implemented.** → §3.
+### G. Grading & reporting — DepEd weighted gradebook
+15. Teacher configures the class's grading in `/teacher` → Gradebook
+    (`WeightedGradebook`): component weights (WW/PT/QA, default 40/40/20) and
+    per-quarter score items (label + highest-possible + optional topic tag) →
+    `saveGradingConfig()` → `classes/{id}.grading` **D4**.
+16. Teacher enters raw marks per student per item →
+    `users/{uid}.weightedScores[classId][Qn][itemId]` **D2**. Quarterly grade
+    (PS → weighted → initial → DepEd transmutation, floor 60) and the final
+    grade (average of quarters, pass 75) are **computed, never stored**
+    (`lib/grading.ts`). Legacy `grades`/`mastery` (5 flat topics) remain on D2.
+17. **AI class insights** (weak areas, at-risk students, recommendations):
+    `aiClassInsights` sends only aggregates to Gemini (**E3**) with a rule-based
+    keyless fallback; used by the teacher Gradebook AND school-wide in `/school`
+    Analytics. Nothing stored.
+18. Student sees grades at `/app` (the Bench); teacher exports the formatted
+    **CSV** (`buildClassGradesCsv`/`downloadCsv` — roster **D5** × grades **D2**,
+    UTF-8 BOM for Excel).
+
+### G2. School oversight
+19. School admin's `/school` console (Overview, Teachers, Classes, Students,
+    Analytics, School) reads everything scoped to its `schoolId`: teachers +
+    students (**D2** where `schoolId` matches), classes (**D4**), per-class
+    `grading` configs; writes branding on `schools/{id}` **D11** and teacher
+    status. All reads/writes gated on matching `schoolId` in `firestore.rules`.
+20. Super admin's `/admin` console does platform-wide CRUD (users, classes,
+    schools, verifications), reads the append-only **audit log D14**, and runs
+    **Data & Backups** (export JSON, Version Machine snapshots **D15**,
+    import/rollback).
 
 ### H. Repeat
-18. Teacher issues the next quiz/mission (E), regenerates the code if needed (B4),
-    enters the next grades (G); the student loop (D–F) continues.
+21. Teacher issues the next quiz/mission (E), regenerates the code if needed (B4),
+    enters the next quarter's marks (G); the student loop (D–F) continues.
 
 ---
 
 ## 2. One-line data trail
 
 ```
-E2b admin ── approves ──▶ users.status (D7→D2)
-E2 teacher ── createClass ──▶ classes/{CODE} (D4, joinCode)
-E2 teacher ── shares code (offline)
-E1 student ── SchoolDoor/joinClass ──▶ roster (D5) + users.classId (D2)
+E2b super admin ── createSchoolWithAdmin ──▶ schools (D11) + schoolAdminInvites (D12)
+E2c school admin ── createTeacherAccount ──▶ teacherInvites (D16) + users (D2) + auto class (D4)
+E2 teacher ── createClass ──▶ classes/{CODE} (D4, joinCode, schoolId)
+E2 teacher ── shares class code (offline)
+E1 student ── SchoolDoor/requestToJoinClass ──▶ requests (D13) + users.pending* (D2)
+E2 teacher ── acceptJoinRequest ──▶ roster (D5) + users.classId (D2)
+E1 student ── next sign-in self-heal ──▶ users.schoolId (D2)
 E1 student ── modules ──▶ practice/trials/aurum/… (D2) ──syncRosterStats──▶ roster (D5)
 E2 teacher ── Quiz/Mission builder ──▶ classes.quizzes[]/missions[] (D4)
 E1 student ── /assignments ──▶ users.assignmentResults (D2)
 E1 ⇄ E1    ── /duels ──▶ duels/{id} state (D6)                [nav-hidden]
-E2 teacher ── gradebook/setStudentGrade ──▶ users.grades/.mastery (D2)
-E1 student ── /app ──◀ reads users.grades/.mastery (D2)
-E2 teacher ── export formatted report ──▶ (MISSING)
+E2 teacher ── grading config ──▶ classes.grading (D4)
+E2 teacher ── raw marks ──▶ users.weightedScores (D2)   [grades COMPUTED, not stored]
+E1 student ── /app ──◀ reads grades (D2)
+E2 teacher ── Export CSV ──▶ download (buildClassGradesCsv)
+E2c school admin ── /school ──◀ school-scoped D2/D4/D11 reads + aiClassInsights (E3)
+E2b super admin ── /admin ──▶ CRUD D2/D4/D7/D11 · audit (D14) · backups (D15)
 ```
 
 ---
@@ -139,13 +200,12 @@ E2 teacher ── export formatted report ──▶ (MISSING)
    score/outOf, %, mastery, + average), client-side Blob download with a UTF-8 BOM
    for Excel. The proposed flow (step 10) is now fully covered.
 
-2. **Step 1 actor — "admin creates school code" does not match the model.**
-   There is no "school" entity above classes, and admins don't mint codes —
-   **teachers create classes and their join codes directly**. The admin's role in
-   the loop is *approving teachers* (B3). If a true admin-owned "school code"
-   (a school/org entity that groups classes, provisioned by an admin) is actually
-   wanted, that's a new entity + new flow — not a tweak. Otherwise, read step 1 as
-   "**teacher** creates the class code."
+2. **Step 1 actor — ✅ RESOLVED by multi-tenancy (2026-10-14 → 2026-10-28).**
+   The "school code" now exists: the super admin creates `schools/{id}` **D11**
+   with a 6-char **school code** that onboards TEACHERS; the **class code**
+   (D4 `joinCode`) is what enrols students, and the teacher still mints that.
+   Model locked (owner): *school code groups the institution; class code enrols
+   a student to a specific teacher/section.*
 
 3. **Duels (step 7) — built but benched.**
    `/duels` fully works; it's hidden by `ARCADE_HIDDEN = true` in

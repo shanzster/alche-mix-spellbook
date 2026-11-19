@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { AlertTriangle, KeyRound, X } from "lucide-react";
 import { fetchRole, signInWithEmail, signOut } from "../lib/auth";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -33,8 +34,8 @@ export function SchoolLogin() {
         return;
       }
       navigate({ to: "/school" });
-    } catch (err: any) {
-      setError(friendlyError(err?.code));
+    } catch (err) {
+      setError(friendlyError((err as { code?: string } | null)?.code));
     } finally {
       setLoading(false);
     }
@@ -52,14 +53,24 @@ export function SchoolLogin() {
     <div className="grimoire-display relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10 text-spectral">
       {/* Theme-aware backdrop, veiled for depth. */}
       <div aria-hidden className="auth-backdrop fixed inset-0 z-0" />
-      <div aria-hidden className="fixed inset-0 z-0" style={{ background: "color-mix(in oklab, var(--color-mist) 74%, transparent)" }} />
+      <div
+        aria-hidden
+        className="fixed inset-0 z-0"
+        style={{ background: "color-mix(in oklab, var(--color-mist) 74%, transparent)" }}
+      />
 
       <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
         <ThemeToggle className="!h-9 !w-9" />
-        <Link to="/" aria-label="Back to home"
+        <Link
+          to="/"
+          aria-label="Back to home"
           className="flex h-9 w-9 items-center justify-center rounded-full text-xl leading-none text-parchment/60 transition hover:text-spectral"
-          style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 72%, transparent)", border: "1px solid var(--color-border)" }}>
-          ×
+          style={{
+            background: "color-mix(in oklab, var(--color-slate-sunken) 72%, transparent)",
+            border: "1px solid var(--color-border)",
+          }}
+        >
+          <X aria-hidden className="h-5 w-5" />
         </Link>
       </div>
 
@@ -68,36 +79,78 @@ export function SchoolLogin() {
         style={{
           background: "color-mix(in oklab, var(--color-card) 84%, transparent)",
           border: `1px solid color-mix(in oklab, ${ACCENT} 34%, transparent)`,
-          boxShadow: "0 40px 100px -35px rgb(0 0 0 / 0.7)",
+          boxShadow: "0 24px 60px -30px rgb(0 0 0 / 0.35)",
           backdropFilter: "blur(16px)",
           WebkitBackdropFilter: "blur(16px)",
         }}
       >
         {/* Inner hairline frame */}
-        <div aria-hidden className="pointer-events-none absolute inset-[6px] rounded-xl"
-          style={{ border: `1px solid color-mix(in oklab, ${ACCENT} 14%, transparent)` }} />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-[6px] rounded-xl"
+          style={{ border: `1px solid color-mix(in oklab, ${ACCENT} 14%, transparent)` }}
+        />
 
         <div className="relative flex flex-col items-center text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl"
-            style={{ background: `color-mix(in oklab, ${ACCENT} 14%, transparent)`, border: `1px solid color-mix(in oklab, ${ACCENT} 32%, transparent)` }}>
-            <img src="/images/logo-outline.png" alt="AlcheMix" className="h-9 w-9 object-contain"
-              style={{ filter: `drop-shadow(0 0 8px color-mix(in oklab, ${ACCENT} 55%, transparent))` }} />
+          <span
+            className="flex h-16 w-16 items-center justify-center rounded-2xl"
+            style={{
+              background: `color-mix(in oklab, ${ACCENT} 14%, transparent)`,
+              border: `1px solid color-mix(in oklab, ${ACCENT} 32%, transparent)`,
+            }}
+          >
+            <img
+              src="/images/logo-outline.png"
+              alt="AlcheMix"
+              className="h-9 w-9 object-contain"
+              style={{
+                filter: `drop-shadow(0 0 8px color-mix(in oklab, ${ACCENT} 55%, transparent))`,
+              }}
+            />
           </span>
-          <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.3em]" style={{ color: ACCENT }}>School portal</p>
-          <h1 className="mt-1.5 font-display text-3xl font-semibold leading-tight text-spectral">School Admin</h1>
-          <p className="mt-1.5 font-serif text-sm italic text-parchment/70">Manage your school, teachers and classes.</p>
+          <p
+            className="mt-4 text-[11px] font-semibold uppercase tracking-[0.3em]"
+            style={{ color: ACCENT }}
+          >
+            School portal
+          </p>
+          <h1 className="mt-1.5 font-display text-3xl font-semibold leading-tight text-spectral">
+            School Admin
+          </h1>
+          <p className="mt-1.5 text-sm text-parchment/70">
+            Manage your school, teachers and classes.
+          </p>
         </div>
 
         <form onSubmit={submit} className="relative mt-7 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium tracking-wide text-parchment/70">Email</label>
-            <input type="email" autoComplete="username" required value={email}
-              onChange={(e) => setEmail(e.target.value)} placeholder="admin@school.edu" className={field} />
+            <label
+              htmlFor="school-login-email"
+              className="mb-1.5 block text-xs font-medium tracking-wide text-parchment/70"
+            >
+              Email
+            </label>
+            <input
+              id="school-login-email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@school.edu"
+              className={field}
+            />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium tracking-wide text-parchment/70">Password</label>
+            <label
+              htmlFor="school-login-password"
+              className="mb-1.5 block text-xs font-medium tracking-wide text-parchment/70"
+            >
+              Password
+            </label>
             <div className="relative">
               <input
+                id="school-login-password"
                 type={show ? "text" : "password"}
                 autoComplete="current-password"
                 required
@@ -107,41 +160,64 @@ export function SchoolLogin() {
                 placeholder="••••••••"
                 className={field + " pr-16"}
               />
-              <button type="button" onClick={() => setShow((s) => !s)}
+              <button
+                type="button"
+                onClick={() => setShow((s) => !s)}
                 aria-label={show ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-2 my-auto h-7 rounded px-2 text-[11px] font-semibold uppercase tracking-wide text-parchment/55 transition hover:text-spectral">
+                className="absolute inset-y-0 right-2 my-auto h-7 rounded px-2 text-[11px] font-semibold uppercase tracking-wide text-parchment/55 transition hover:text-spectral"
+              >
                 {show ? "Hide" : "Show"}
               </button>
             </div>
             {capsOn && (
               <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-scry">
-                <span aria-hidden>⚠</span> Caps Lock is on.
+                <AlertTriangle aria-hidden className="h-3.5 w-3.5" /> Caps Lock is on.
               </p>
             )}
           </div>
 
           {error && (
-            <p className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">{error}</p>
+            <p
+              role="alert"
+              className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson"
+            >
+              {error}
+            </p>
           )}
 
-          <button type="submit" disabled={loading}
+          <button
+            type="submit"
+            disabled={loading}
             className="w-full rounded-lg px-3 py-2.5 text-sm font-semibold text-mist transition hover:brightness-110 disabled:opacity-50"
-            style={{ background: ACCENT }}>
+            style={{ background: ACCENT }}
+          >
             {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
         <p className="relative mt-5 text-[11px] leading-relaxed text-parchment/50">
-          <span style={{ color: ACCENT }}>🔑</span> Role-locked door — only a school-admin account opens it. No verification code needed here.
+          <KeyRound
+            aria-hidden
+            className="mr-1 inline-block h-3.5 w-3.5 align-[-2px] text-parchment/50"
+          />{" "}
+          Role-locked door — only a school-admin account opens it. No verification code needed here.
         </p>
 
-        <div className="relative mt-5 flex items-center justify-between border-t pt-4 text-[11px] text-parchment/45"
-          style={{ borderColor: "color-mix(in oklab, var(--color-gold) 16%, transparent)" }}>
+        <div
+          className="relative mt-5 flex items-center justify-between border-t pt-4 text-[11px] text-parchment/45"
+          style={{ borderColor: "color-mix(in oklab, var(--color-gold) 16%, transparent)" }}
+        >
           <span className="uppercase tracking-[0.2em] text-parchment/35">Other doors</span>
           <span className="flex items-center gap-3">
-            <Link to="/admin/login" className="hover:text-spectral">Admin</Link>
-            <Link to="/teacher/login" className="hover:text-spectral">Teacher</Link>
-            <Link to="/login" className="hover:text-spectral">Student</Link>
+            <Link to="/admin/login" className="hover:text-spectral">
+              Admin
+            </Link>
+            <Link to="/teacher/login" className="hover:text-spectral">
+              Teacher
+            </Link>
+            <Link to="/login" className="hover:text-spectral">
+              Student
+            </Link>
           </span>
         </div>
       </div>

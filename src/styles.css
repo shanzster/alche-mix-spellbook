@@ -51,6 +51,9 @@
   --color-parchment: var(--parchment);
   --color-gold: var(--gold);
   --color-spectral: var(--spectral);
+  --color-ledger: var(--ledger);
+  --color-ledger-ink: var(--ledger-ink);
+  --color-ledger-gold: var(--ledger-gold);
   --color-crimson: var(--crimson);
   --color-amber-scry: var(--amber-scry);
   --color-emerald-elixir: var(--emerald-elixir);
@@ -87,6 +90,12 @@
   --wraith: #7c3aed;         /* violet — secondary accent */
   --parchment: #45505f;      /* muted foreground — readable slate, a touch deeper */
   --gold: #9a6207;           /* candle gold — tertiary accent (dark enough for white) */
+  /* The Administrator's Ledger spine — a CONSTANT night-navy panel that does
+     not flip with the theme (a book spine is the same in any light). Its ink
+     and gold are therefore fixed too; never use theme gold on the spine. */
+  --ledger: #121b2d;
+  --ledger-ink: #e9eef7;
+  --ledger-gold: #e0b457;
   --spectral: #111826;       /* high-contrast foreground — deep ink */
   --crimson: #dc2626;
   --amber-scry: #b7791f;

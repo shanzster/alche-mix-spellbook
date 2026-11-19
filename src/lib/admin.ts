@@ -1,11 +1,24 @@
 import { useEffect, useState } from "react";
 import {
-  collection, deleteDoc, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { Role, StudentProfile, TeacherStatus } from "./profile";
 import { logAudit } from "./audit";
-import { createAuthUserWithProfile, createSchoolAdminAccount, createTeacherInvite } from "./schools";
+import {
+  createAuthUserWithProfile,
+  createSchoolAdminAccount,
+  createTeacherInvite,
+} from "./schools";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SEED: the single admin account.
@@ -25,8 +38,8 @@ export interface Verification {
   uid: string;
   name: string | null;
   email: string | null;
-  idImage: string;   // downscaled JPEG data URL of the teacher's ID
-  selfie: string;    // downscaled JPEG data URL of the live selfie
+  idImage: string; // downscaled JPEG data URL of the teacher's ID
+  selfie: string; // downscaled JPEG data URL of the live selfie
   status: VerificationStatus;
   /** Client-side face-match result (0–100 similarity). */
   faceMatch?: number;
@@ -54,7 +67,10 @@ export function downscale(src: string, max = 720, quality = 0.6): Promise<string
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext("2d");
-      if (!ctx) { reject(new Error("no ctx")); return; }
+      if (!ctx) {
+        reject(new Error("no ctx"));
+        return;
+      }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       resolve(canvas.toDataURL("image/jpeg", quality));
     };
@@ -66,7 +82,9 @@ export function downscale(src: string, max = 720, quality = 0.6): Promise<string
 // ── Teacher submits their verification ──────────────────────────────────────
 export async function submitVerification(v: Omit<Verification, "status">): Promise<void> {
   await setDoc(doc(db, "verifications", v.uid), {
-    ...v, status: "submitted", submittedAt: serverTimestamp(),
+    ...v,
+    status: "submitted",
+    submittedAt: serverTimestamp(),
   });
 }
 
@@ -80,25 +98,43 @@ export async function getVerification(uid: string): Promise<Verification | null>
 export function usePendingVerifications() {
   const [items, setItems] = useState<Verification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const q = query(collection(db, "verifications"), where("status", "==", "submitted"));
-    return onSnapshot(q, (snap) => {
-      setItems(snap.docs.map((d) => d.data() as Verification));
-      setLoading(false);
-    }, (err) => { console.error("usePendingVerifications:", err); setLoading(false); });
+    return onSnapshot(
+      q,
+      (snap) => {
+        setItems(snap.docs.map((d) => d.data() as Verification));
+        setError(null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("usePendingVerifications:", err);
+        setError("Couldn't load verifications — check your connection and permissions.");
+        setLoading(false);
+      },
+    );
   }, []);
-  return { items, loading };
+  return { items, loading, error };
 }
 
 export async function approveTeacher(uid: string): Promise<void> {
   await updateDoc(doc(db, "users", uid), { status: "approved" });
-  await setDoc(doc(db, "verifications", uid), { status: "approved", reviewedAt: serverTimestamp() }, { merge: true });
+  await setDoc(
+    doc(db, "verifications", uid),
+    { status: "approved", reviewedAt: serverTimestamp() },
+    { merge: true },
+  );
   await logAudit("verification.approve", { type: "verification", id: uid });
 }
 
 export async function rejectTeacher(uid: string): Promise<void> {
   await updateDoc(doc(db, "users", uid), { status: "rejected" });
-  await setDoc(doc(db, "verifications", uid), { status: "rejected", reviewedAt: serverTimestamp() }, { merge: true });
+  await setDoc(
+    doc(db, "verifications", uid),
+    { status: "rejected", reviewedAt: serverTimestamp() },
+    { merge: true },
+  );
   await logAudit("verification.reject", { type: "verification", id: uid });
 }
 
@@ -161,7 +197,11 @@ export async function createUserAdmin(input: {
 
   if (input.role === "school_admin") {
     if (!input.schoolId) throw new Error("A school is required for a school admin.");
-    const { uid } = await createSchoolAdminAccount(input.schoolId, { name, email, password: input.password });
+    const { uid } = await createSchoolAdminAccount(input.schoolId, {
+      name,
+      email,
+      password: input.password,
+    });
     return uid; // createSchoolAdminAccount already audits
   }
 
@@ -169,45 +209,98 @@ export async function createUserAdmin(input: {
     if (!input.schoolId) throw new Error("A school is required for a teacher.");
     await createTeacherInvite(email, input.schoolId);
     const uid = await createAuthUserWithProfile(email, input.password, {
-      displayName: name || email, ...(name ? { firstName: name } : {}),
-      role: "teacher", status: "approved", schoolId: input.schoolId,
+      displayName: name || email,
+      ...(name ? { firstName: name } : {}),
+      role: "teacher",
+      status: "approved",
+      schoolId: input.schoolId,
     });
-    await logAudit("user.create", { type: "user", id: uid, label: email }, { role: "teacher", schoolId: input.schoolId });
+    await logAudit(
+      "user.create",
+      { type: "user", id: uid, label: email },
+      { role: "teacher", schoolId: input.schoolId },
+    );
     return uid;
   }
 
   // student
   const uid = await createAuthUserWithProfile(email, input.password, {
-    displayName: name || email, ...(name ? { firstName: name } : {}), role: "student",
+    displayName: name || email,
+    ...(name ? { firstName: name } : {}),
+    role: "student",
   });
   await logAudit("user.create", { type: "user", id: uid, label: email }, { role: "student" });
   return uid;
 }
 
 // ── Admin-wide data ─────────────────────────────────────────────────────────
+// NOTE (REQUIREMENTS.md R2): this subscribes to the WHOLE users collection and
+// filters client-side. Accepted pilot debt — cursor pagination comes with the
+// server-side admin API; do not grow this pattern elsewhere.
 export function useAllUsers() {
   const [users, setUsers] = useState<StudentProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => onSnapshot(collection(db, "users"), (snap) => {
-    setUsers(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<StudentProfile, "uid">) })));
-    setLoading(false);
-  }, (err) => { console.error("useAllUsers:", err); setLoading(false); }), []);
-  return { users, loading };
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          setUsers(
+            snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<StudentProfile, "uid">) })),
+          );
+          setError(null);
+          setLoading(false);
+        },
+        (err) => {
+          console.error("useAllUsers:", err);
+          setError("Couldn't load users — check your connection and permissions.");
+          setLoading(false);
+        },
+      ),
+    [],
+  );
+  return { users, loading, error };
 }
 
-export interface AdminClass { id: string; name: string; teacherId: string; teacherName?: string | null; archived?: boolean }
+export interface AdminClass {
+  id: string;
+  name: string;
+  teacherId: string;
+  teacherName?: string | null;
+  archived?: boolean;
+}
 
 export function useAllClasses() {
   const [classes, setClasses] = useState<AdminClass[]>([]);
-  useEffect(() => onSnapshot(collection(db, "classes"), (snap) => {
-    setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminClass, "id">) })));
-  }, (err) => console.error("useAllClasses:", err)), []);
-  return classes;
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "classes"),
+        (snap) => {
+          setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminClass, "id">) })));
+          setError(null);
+          setLoading(false);
+        },
+        (err) => {
+          console.error("useAllClasses:", err);
+          setError("Couldn't load classes — check your connection and permissions.");
+          setLoading(false);
+        },
+      ),
+    [],
+  );
+  return { classes, loading, error };
 }
 
 /** Super-admin class edits — rename and archive/restore (the owning teacher's
  *  roster, grades and assignments are left untouched). */
-export async function updateClassAdmin(id: string, patch: { name?: string; archived?: boolean }): Promise<void> {
+export async function updateClassAdmin(
+  id: string,
+  patch: { name?: string; archived?: boolean },
+): Promise<void> {
   const clean: Record<string, unknown> = {};
   if (patch.name !== undefined) clean.name = patch.name;
   if (patch.archived !== undefined) clean.archived = patch.archived;

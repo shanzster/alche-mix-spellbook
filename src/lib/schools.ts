@@ -1,9 +1,27 @@
 import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp,
-  query, where, limit, onSnapshot, arrayUnion, getFirestore, Timestamp,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  query,
+  where,
+  limit,
+  onSnapshot,
+  arrayUnion,
+  getFirestore,
+  Timestamp,
 } from "firebase/firestore";
 import { initializeApp, deleteApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, signOut as fbSignOut, updateProfile } from "firebase/auth";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signOut as fbSignOut,
+  updateProfile,
+} from "firebase/auth";
 import { useEffect, useState } from "react";
 import { db, firebaseConfig } from "./firebase";
 import { logAudit } from "./audit";
@@ -40,21 +58,31 @@ function randomCode(len = 6): string {
 async function uniqueSchoolCode(): Promise<string> {
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
-    const snap = await getDocs(query(collection(db, "schools"), where("code", "==", code), limit(1)));
+    const snap = await getDocs(
+      query(collection(db, "schools"), where("code", "==", code), limit(1)),
+    );
     if (snap.empty) return code;
   }
   return randomCode(8);
 }
 
 export async function createSchool(input: {
-  name: string; logoUrl?: string | null; brandColor?: string | null; createdBy: string;
+  name: string;
+  logoUrl?: string | null;
+  brandColor?: string | null;
+  createdBy: string;
 }): Promise<School> {
   const code = await uniqueSchoolCode();
   const ref = doc(collection(db, "schools"));
   const school: School = {
-    id: ref.id, name: input.name, code,
-    logoUrl: input.logoUrl ?? null, brandColor: input.brandColor ?? null,
-    adminEmails: [], createdBy: input.createdBy, active: true,
+    id: ref.id,
+    name: input.name,
+    code,
+    logoUrl: input.logoUrl ?? null,
+    brandColor: input.brandColor ?? null,
+    adminEmails: [],
+    createdBy: input.createdBy,
+    active: true,
   };
   await setDoc(ref, { ...school, createdAt: serverTimestamp() });
   return school;
@@ -66,7 +94,10 @@ export function useSchools() {
   useEffect(() => {
     const unsub = onSnapshot(
       collection(db, "schools"),
-      (snap) => { setSchools(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<School, "id">) }))); setLoading(false); },
+      (snap) => {
+        setSchools(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<School, "id">) })));
+        setLoading(false);
+      },
       () => setLoading(false),
     );
     return unsub;
@@ -103,7 +134,9 @@ export async function regenerateSchoolCode(id: string): Promise<string> {
 
 /** Resolve a school by its shareable code (teacher onboarding, Phase 3). */
 export async function resolveSchoolByCode(code: string): Promise<School | null> {
-  const snap = await getDocs(query(collection(db, "schools"), where("code", "==", code.toUpperCase()), limit(1)));
+  const snap = await getDocs(
+    query(collection(db, "schools"), where("code", "==", code.toUpperCase()), limit(1)),
+  );
   if (snap.empty) return null;
   const d = snap.docs[0];
   return { id: d.id, ...(d.data() as Omit<School, "id">) };
@@ -112,8 +145,12 @@ export async function resolveSchoolByCode(code: string): Promise<School | null> 
 // ── Migration / backfill (Phase 5) ──────────────────────────────────────────
 // Stamps pre-multi-tenant teachers and classes into a single "Default School"
 // so nothing is orphaned when isolation turns on. Super-admin only (rules).
-export async function backfillIntoDefaultSchool(superUid: string): Promise<{ school: School; teachers: number; classes: number }> {
-  const existing = await getDocs(query(collection(db, "schools"), where("name", "==", "Default School"), limit(1)));
+export async function backfillIntoDefaultSchool(
+  superUid: string,
+): Promise<{ school: School; teachers: number; classes: number }> {
+  const existing = await getDocs(
+    query(collection(db, "schools"), where("name", "==", "Default School"), limit(1)),
+  );
   const school: School = existing.empty
     ? await createSchool({ name: "Default School", createdBy: superUid })
     : { id: existing.docs[0].id, ...(existing.docs[0].data() as Omit<School, "id">) };
@@ -121,13 +158,19 @@ export async function backfillIntoDefaultSchool(superUid: string): Promise<{ sch
   let teachers = 0;
   const usersSnap = await getDocs(query(collection(db, "users"), where("role", "==", "teacher")));
   for (const d of usersSnap.docs) {
-    if (!(d.data() as { schoolId?: string }).schoolId) { await updateDoc(d.ref, { schoolId: school.id }); teachers++; }
+    if (!(d.data() as { schoolId?: string }).schoolId) {
+      await updateDoc(d.ref, { schoolId: school.id });
+      teachers++;
+    }
   }
 
   let classes = 0;
   const classesSnap = await getDocs(collection(db, "classes"));
   for (const d of classesSnap.docs) {
-    if (!(d.data() as { schoolId?: string }).schoolId) { await updateDoc(d.ref, { schoolId: school.id }); classes++; }
+    if (!(d.data() as { schoolId?: string }).schoolId) {
+      await updateDoc(d.ref, { schoolId: school.id });
+      classes++;
+    }
   }
 
   return { school, teachers, classes };
@@ -144,7 +187,11 @@ function emailKey(email: string): string {
 
 export async function createSchoolAdmin(email: string, schoolId: string): Promise<void> {
   const key = emailKey(email);
-  await setDoc(doc(db, "schoolAdminInvites", key), { email: key, schoolId, createdAt: serverTimestamp() });
+  await setDoc(doc(db, "schoolAdminInvites", key), {
+    email: key,
+    schoolId,
+    createdAt: serverTimestamp(),
+  });
   await updateDoc(doc(db, "schools", schoolId), { adminEmails: arrayUnion(key) });
 }
 
@@ -179,7 +226,11 @@ export async function createAuthUserWithProfile(
     const secDb = getFirestore(secondary);
     const cred = await createUserWithEmailAndPassword(secAuth, key, password);
     if (profile.displayName) {
-      try { await updateProfile(cred.user, { displayName: String(profile.displayName) }); } catch { /* non-fatal */ }
+      try {
+        await updateProfile(cred.user, { displayName: String(profile.displayName) });
+      } catch {
+        /* non-fatal */
+      }
     }
     await setDoc(doc(secDb, "users", cred.user.uid), {
       uid: cred.user.uid,
@@ -233,11 +284,20 @@ export async function createSchoolWithAdmin(input: {
   createdBy: string;
 }): Promise<{ school: School; adminUid: string }> {
   const school = await createSchool({
-    name: input.schoolName, logoUrl: input.logoUrl, brandColor: input.brandColor, createdBy: input.createdBy,
+    name: input.schoolName,
+    logoUrl: input.logoUrl,
+    brandColor: input.brandColor,
+    createdBy: input.createdBy,
   });
-  await logAudit("school.create", { type: "school", id: school.id, label: school.name }, { code: school.code });
+  await logAudit(
+    "school.create",
+    { type: "school", id: school.id, label: school.name },
+    { code: school.code },
+  );
   const { uid } = await createSchoolAdminAccount(school.id, {
-    name: input.adminName, email: input.adminEmail, password: input.adminPassword,
+    name: input.adminName,
+    email: input.adminEmail,
+    password: input.adminPassword,
   });
   return { school, adminUid: uid };
 }
@@ -267,10 +327,17 @@ export async function createTeacherAccount(
     const secDb = getFirestore(secondary);
     const cred = await createUserWithEmailAndPassword(secAuth, key, input.password);
     const uid = cred.user.uid;
-    if (name) { try { await updateProfile(cred.user, { displayName: name }); } catch { /* non-fatal */ } }
+    if (name) {
+      try {
+        await updateProfile(cred.user, { displayName: name });
+      } catch {
+        /* non-fatal */
+      }
+    }
 
     await setDoc(doc(secDb, "users", uid), {
-      uid, email: key,
+      uid,
+      email: key,
       displayName: name || key,
       ...(name ? { firstName: name } : {}),
       role: "teacher",
@@ -280,7 +347,9 @@ export async function createTeacherAccount(
       photoURL: null,
       createdAt: serverTimestamp(),
       lastLoginAt: serverTimestamp(),
-      grades: {}, mastery: {}, practice: {},
+      grades: {},
+      mastery: {},
+      practice: {},
     });
 
     // Auto-create the teacher's class (as the teacher) so the join code is
@@ -303,7 +372,11 @@ export async function createTeacherAccount(
     });
 
     await fbSignOut(secAuth);
-    await logAudit("teacher.create", { type: "user", id: uid, label: key }, { schoolId, classCode });
+    await logAudit(
+      "teacher.create",
+      { type: "user", id: uid, label: key },
+      { schoolId, classCode },
+    );
     return { uid, email: key, classCode };
   } finally {
     await deleteApp(secondary);
@@ -322,20 +395,40 @@ export interface SchoolClass {
   /** DepEd weighted-grading config (lib/grading.ts) — present once a teacher
    *  sets it up; normalise before use. Typed loose to avoid a circular import. */
   grading?: unknown;
+  /** Teacher-authored content arrays embedded on the class doc (lib/teacher.ts
+   *  shapes) — typed loose here; the school console only counts them. */
+  quizzes?: unknown[];
+  missions?: unknown[];
+  announcements?: unknown[];
 }
 
 export function useSchoolClasses(schoolId: string | undefined) {
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!schoolId) { setClasses([]); return; }
+    if (!schoolId) {
+      setClasses([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
     const q = query(collection(db, "classes"), where("schoolId", "==", schoolId));
     return onSnapshot(
       q,
-      (snap) => setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SchoolClass, "id">) }))),
-      (err) => console.error("useSchoolClasses:", err),
+      (snap) => {
+        setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SchoolClass, "id">) })));
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useSchoolClasses:", err);
+        setError("Couldn't load classes.");
+        setLoading(false);
+      },
     );
   }, [schoolId]);
-  return classes;
+  return { classes, loading, error };
 }
 
 // ── Teacher roster for a school (populated once teachers carry schoolId, Phase 3) ──
@@ -344,23 +437,44 @@ export interface SchoolTeacher {
   displayName?: string | null;
   email?: string | null;
   status?: string;
+  /** Refreshed on every sign-in (auth.ts) — read defensively, older docs lack it. */
+  lastLoginAt?: { seconds?: number } | null;
 }
 
 export function useSchoolTeachers(schoolId: string | undefined) {
   const [teachers, setTeachers] = useState<SchoolTeacher[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!schoolId) { setTeachers([]); setLoading(false); return; }
+    if (!schoolId) {
+      setTeachers([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const q = query(collection(db, "users"), where("schoolId", "==", schoolId), where("role", "==", "teacher"));
+    setError(null);
+    const q = query(
+      collection(db, "users"),
+      where("schoolId", "==", schoolId),
+      where("role", "==", "teacher"),
+    );
     const unsub = onSnapshot(
       q,
-      (snap) => { setTeachers(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<SchoolTeacher, "uid">) }))); setLoading(false); },
-      () => setLoading(false),
+      (snap) => {
+        setTeachers(
+          snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<SchoolTeacher, "uid">) })),
+        );
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useSchoolTeachers:", err);
+        setError("Couldn't load teachers.");
+        setLoading(false);
+      },
     );
     return unsub;
   }, [schoolId]);
-  return { teachers, loading };
+  return { teachers, loading, error };
 }
 
 // ── Students in a school (for the school-admin directory + analytics) ────────
@@ -370,27 +484,44 @@ export function useSchoolTeachers(schoolId: string | undefined) {
 export function useSchoolStudents(schoolId: string | undefined) {
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!schoolId) { setStudents([]); setLoading(false); return; }
+    if (!schoolId) {
+      setStudents([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const q = query(collection(db, "users"), where("schoolId", "==", schoolId));
+    setError(null);
+    // Role is narrowed in the QUERY (R2) — only student docs leave the database.
+    // (Equality-only filters zig-zag-merge single-field indexes; no composite needed.)
+    const q = query(
+      collection(db, "users"),
+      where("schoolId", "==", schoolId),
+      where("role", "==", "student"),
+    );
     return onSnapshot(
       q,
       (snap) => {
-        const list = snap.docs
-          .map((d) => ({ uid: d.id, ...(d.data() as Omit<StudentProfile, "uid">) }))
-          .filter((u) => (u.role ?? "student") === "student");
-        setStudents(list);
+        setStudents(
+          snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<StudentProfile, "uid">) })),
+        );
         setLoading(false);
       },
-      (err) => { console.error("useSchoolStudents:", err); setLoading(false); },
+      (err) => {
+        console.error("useSchoolStudents:", err);
+        setError("Couldn't load students.");
+        setLoading(false);
+      },
     );
   }, [schoolId]);
-  return { students, loading };
+  return { students, loading, error };
 }
 
 /** Returns the schoolId this email is designated to admin, or null. */
-export async function resolveSchoolAdminInvite(email: string | null | undefined): Promise<string | null> {
+export async function resolveSchoolAdminInvite(
+  email: string | null | undefined,
+): Promise<string | null> {
   if (!email) return null;
   try {
     const snap = await getDoc(doc(db, "schoolAdminInvites", emailKey(email)));
@@ -405,12 +536,18 @@ export async function resolveSchoolAdminInvite(email: string | null | undefined)
 // that email signs in, `ensureUserProfile` promotes it to an approved teacher.
 export async function createTeacherInvite(email: string, schoolId: string): Promise<void> {
   const key = emailKey(email);
-  await setDoc(doc(db, "teacherInvites", key), { email: key, schoolId, createdAt: serverTimestamp() });
+  await setDoc(doc(db, "teacherInvites", key), {
+    email: key,
+    schoolId,
+    createdAt: serverTimestamp(),
+  });
   await updateDoc(doc(db, "schools", schoolId), { teacherEmails: arrayUnion(key) });
 }
 
 /** Returns the schoolId this email is provisioned to teach at, or null. */
-export async function resolveTeacherInvite(email: string | null | undefined): Promise<string | null> {
+export async function resolveTeacherInvite(
+  email: string | null | undefined,
+): Promise<string | null> {
   if (!email) return null;
   try {
     const snap = await getDoc(doc(db, "teacherInvites", emailKey(email)));

@@ -1,7 +1,20 @@
 import { useEffect, useState } from "react";
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query,
-  serverTimestamp, setDoc, Timestamp, updateDoc, where,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { Mastery, StudentProfile, TopicGrade } from "./profile";
@@ -11,7 +24,7 @@ import type { Mastery, StudentProfile, TopicGrade } from "./profile";
 // ACTIVE code lives in `joinCode` + `joinCodeExpiresAt`, and the doc id is
 // just the permanent class id (which doubles as the original code).
 export interface ClassInfo {
-  id: string;          // permanent class id (also the original join code)
+  id: string; // permanent class id (also the original join code)
   name: string;
   teacherId: string;
   teacherName?: string | null;
@@ -71,7 +84,12 @@ function randomCode(len = 6): string {
 }
 
 /** Create a class with a unique join code. Returns the new class. */
-export async function createClass(teacherId: string, teacherName: string | null, name: string, schoolId?: string | null): Promise<ClassInfo> {
+export async function createClass(
+  teacherId: string,
+  teacherName: string | null,
+  name: string,
+  schoolId?: string | null,
+): Promise<ClassInfo> {
   // Find an unused code (retry on the rare collision).
   let code = randomCode();
   for (let i = 0; i < 5; i++) {
@@ -80,10 +98,22 @@ export async function createClass(teacherId: string, teacherName: string | null,
     code = randomCode();
   }
   const expires = codeExpiry();
-  const info: ClassInfo = { id: code, name, teacherId, teacherName, joinCode: code, joinCodeExpiresAt: expires };
+  const info: ClassInfo = {
+    id: code,
+    name,
+    teacherId,
+    teacherName,
+    joinCode: code,
+    joinCodeExpiresAt: expires,
+  };
   await setDoc(doc(db, "classes", code), {
-    name, teacherId, teacherName, createdAt: serverTimestamp(),
-    joinCode: code, joinCodeExpiresAt: expires, archived: false,
+    name,
+    teacherId,
+    teacherName,
+    createdAt: serverTimestamp(),
+    joinCode: code,
+    joinCodeExpiresAt: expires,
+    archived: false,
     // Which school this class belongs to (multi-tenant). Omitted for pre-school classes.
     ...(schoolId ? { schoolId } : {}),
   });
@@ -96,7 +126,9 @@ export async function regenerateJoinCode(classId: string): Promise<string> {
   for (let i = 0; i < 6; i++) {
     const clashDoc = await getDoc(doc(db, "classes", code));
     if (!clashDoc.exists()) {
-      const clashField = await getDocs(query(collection(db, "classes"), where("joinCode", "==", code), limit(1)));
+      const clashField = await getDocs(
+        query(collection(db, "classes"), where("joinCode", "==", code), limit(1)),
+      );
       if (clashField.empty) break;
     }
     code = randomCode();
@@ -133,12 +165,23 @@ export function useTeacherClasses(teacherId: string | null) {
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (!teacherId) { setClasses([]); setLoading(false); return; }
-    const q = query(collection(db, "classes"), where("teacherId", "==", teacherId));
-    return onSnapshot(q, (snap) => {
-      setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassInfo, "id">) })));
+    if (!teacherId) {
+      setClasses([]);
       setLoading(false);
-    }, (err) => { console.error("useTeacherClasses:", err); setLoading(false); });
+      return;
+    }
+    const q = query(collection(db, "classes"), where("teacherId", "==", teacherId));
+    return onSnapshot(
+      q,
+      (snap) => {
+        setClasses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassInfo, "id">) })));
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useTeacherClasses:", err);
+        setLoading(false);
+      },
+    );
   }, [teacherId]);
   return { classes, loading };
 }
@@ -147,10 +190,17 @@ export function useTeacherClasses(teacherId: string | null) {
 export function useRoster(classId: string | null) {
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   useEffect(() => {
-    if (!classId) { setRoster([]); return; }
-    return onSnapshot(collection(db, "classes", classId, "roster"), (snap) => {
-      setRoster(snap.docs.map((d) => d.data() as RosterEntry));
-    }, (err) => console.error("useRoster:", err));
+    if (!classId) {
+      setRoster([]);
+      return;
+    }
+    return onSnapshot(
+      collection(db, "classes", classId, "roster"),
+      (snap) => {
+        setRoster(snap.docs.map((d) => d.data() as RosterEntry));
+      },
+      (err) => console.error("useRoster:", err),
+    );
   }, [classId]);
   return roster;
 }
@@ -158,9 +208,7 @@ export function useRoster(classId: string | null) {
 /** Outcome of presenting a join code — expired is its own state so the UI
  * can say "ask your teacher for a new code" instead of "wrong code". */
 export type CodeLookup =
-  | { status: "ok"; cls: ClassInfo }
-  | { status: "expired"; cls: ClassInfo }
-  | { status: "invalid" };
+  { status: "ok"; cls: ClassInfo } | { status: "expired"; cls: ClassInfo } | { status: "invalid" };
 
 /** Resolve a join code to its class, honouring regeneration and expiry. */
 export async function resolveClassByCode(code: string): Promise<CodeLookup> {
@@ -179,7 +227,9 @@ export async function resolveClassByCode(code: string): Promise<CodeLookup> {
 
   // 2 · Regenerated codes live in the joinCode field (signed-in query).
   try {
-    const qs = await getDocs(query(collection(db, "classes"), where("joinCode", "==", id), limit(1)));
+    const qs = await getDocs(
+      query(collection(db, "classes"), where("joinCode", "==", id), limit(1)),
+    );
     if (qs.empty) return { status: "invalid" };
     const d = qs.docs[0];
     const cls = { id: d.id, ...(d.data() as Omit<ClassInfo, "id">) };
@@ -198,19 +248,26 @@ export async function findClassByCode(code: string): Promise<ClassInfo | null> {
 }
 
 /** A student joins a class: writes a roster entry + stamps their profile. */
-export async function joinClass(student: { uid: string; name: string | null; email: string | null }, code: string): Promise<CodeLookup> {
+export async function joinClass(
+  student: { uid: string; name: string | null; email: string | null },
+  code: string,
+): Promise<CodeLookup> {
   const res = await resolveClassByCode(code);
   if (res.status !== "ok") return res;
   const cls = res.cls;
   await setDoc(doc(db, "classes", cls.id, "roster", student.uid), {
-    uid: student.uid, name: student.name, email: student.email, joinedAt: serverTimestamp(),
+    uid: student.uid,
+    name: student.name,
+    email: student.email,
+    joinedAt: serverTimestamp(),
   });
   // Stamp the student's schoolId too (from the class) so their school admin can
   // see them in the school-wide directory/analytics (Firestore rules gate
   // school-admin reads on a matching schoolId).
   const classSchoolId = (cls as { schoolId?: string }).schoolId;
   await updateDoc(doc(db, "users", student.uid), {
-    classId: cls.id, className: cls.name,
+    classId: cls.id,
+    className: cls.name,
     ...(classSchoolId ? { schoolId: classSchoolId } : {}),
   });
   return res;
@@ -236,44 +293,79 @@ export async function requestToJoinClass(
   if (res.status !== "ok") return res;
   const cls = res.cls;
   await setDoc(doc(db, "classes", cls.id, "requests", student.uid), {
-    uid: student.uid, name: student.name, email: student.email, requestedAt: serverTimestamp(),
+    uid: student.uid,
+    name: student.name,
+    email: student.email,
+    requestedAt: serverTimestamp(),
   });
-  await updateDoc(doc(db, "users", student.uid), { pendingClassId: cls.id, pendingClassName: cls.name });
+  await updateDoc(doc(db, "users", student.uid), {
+    pendingClassId: cls.id,
+    pendingClassName: cls.name,
+  });
   return res;
 }
 
 /** A student cancels their own pending request. */
 export async function cancelJoinRequest(studentUid: string, classId: string): Promise<void> {
   await deleteDoc(doc(db, "classes", classId, "requests", studentUid));
-  try { await updateDoc(doc(db, "users", studentUid), { pendingClassId: null, pendingClassName: null }); } catch { /* best-effort */ }
+  try {
+    await updateDoc(doc(db, "users", studentUid), { pendingClassId: null, pendingClassName: null });
+  } catch {
+    /* best-effort */
+  }
 }
 
 /** Live pending join requests for a class (teacher view). */
 export function useJoinRequests(classId: string | null) {
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   useEffect(() => {
-    if (!classId) { setRequests([]); return; }
-    return onSnapshot(collection(db, "classes", classId, "requests"), (snap) => {
-      setRequests(snap.docs.map((d) => d.data() as JoinRequest));
-    }, (err) => console.error("useJoinRequests:", err));
+    if (!classId) {
+      setRequests([]);
+      return;
+    }
+    return onSnapshot(
+      collection(db, "classes", classId, "requests"),
+      (snap) => {
+        setRequests(snap.docs.map((d) => d.data() as JoinRequest));
+      },
+      (err) => console.error("useJoinRequests:", err),
+    );
   }, [classId]);
   return requests;
 }
 
-/** Teacher accepts a request: roster entry + stamp student + clear pending + drop request. */
-export async function acceptJoinRequest(classId: string, className: string, req: JoinRequest): Promise<void> {
-  await setDoc(doc(db, "classes", classId, "roster", req.uid), {
-    uid: req.uid, name: req.name, email: req.email, joinedAt: serverTimestamp(),
+/** Teacher accepts a request: roster entry + stamp student + clear pending +
+ *  drop request — one atomic batch, so a mid-sequence failure can't leave a
+ *  student half-enrolled (rostered but still "pending", or vice versa). */
+export async function acceptJoinRequest(
+  classId: string,
+  className: string,
+  req: JoinRequest,
+): Promise<void> {
+  const batch = writeBatch(db);
+  batch.set(doc(db, "classes", classId, "roster", req.uid), {
+    uid: req.uid,
+    name: req.name,
+    email: req.email,
+    joinedAt: serverTimestamp(),
   });
-  await updateDoc(doc(db, "users", req.uid), {
-    classId, className, pendingClassId: null, pendingClassName: null,
+  batch.update(doc(db, "users", req.uid), {
+    classId,
+    className,
+    pendingClassId: null,
+    pendingClassName: null,
   });
-  await deleteDoc(doc(db, "classes", classId, "requests", req.uid));
+  batch.delete(doc(db, "classes", classId, "requests", req.uid));
+  await batch.commit();
 }
 
 /** Teacher rejects a request: clear the student's pending stamp + drop request. */
 export async function rejectJoinRequest(classId: string, uid: string): Promise<void> {
-  try { await updateDoc(doc(db, "users", uid), { pendingClassId: null, pendingClassName: null }); } catch { /* best-effort */ }
+  try {
+    await updateDoc(doc(db, "users", uid), { pendingClassId: null, pendingClassName: null });
+  } catch {
+    /* best-effort */
+  }
   await deleteDoc(doc(db, "classes", classId, "requests", uid));
 }
 
@@ -288,10 +380,20 @@ function csvCell(v: string | number | null | undefined): string {
  * topic's score/outOf, %, and mastery, plus an average. Fetches each student's
  * teacher-entered grades (`getStudentGrades`) — the only real grades.
  */
-export async function buildClassGradesCsv(className: string, roster: RosterEntry[]): Promise<string> {
-  const rows = await Promise.all(roster.map(async (s) => ({ s, ...(await getStudentGrades(s.uid)) })));
+export async function buildClassGradesCsv(
+  className: string,
+  roster: RosterEntry[],
+): Promise<string> {
+  const rows = await Promise.all(
+    roster.map(async (s) => ({ s, ...(await getStudentGrades(s.uid)) })),
+  );
 
-  const header = ["Student", "Email", ...GRADE_TOPICS.flatMap((t) => [t, `${t} %`, `${t} Mastery`]), "Average %"];
+  const header = [
+    "Student",
+    "Email",
+    ...GRADE_TOPICS.flatMap((t) => [t, `${t} %`, `${t} Mastery`]),
+    "Average %",
+  ];
   const lines: (string | number)[][] = [header];
 
   for (const { s, grades, mastery } of rows) {
@@ -328,10 +430,15 @@ export function downloadCsv(filename: string, csv: string): void {
 }
 
 /** Teacher reads a student's current grades/mastery (to edit them). */
-export async function getStudentGrades(studentUid: string): Promise<{ grades: Record<string, TopicGrade>; mastery: Record<string, Mastery> }> {
+export async function getStudentGrades(
+  studentUid: string,
+): Promise<{ grades: Record<string, TopicGrade>; mastery: Record<string, Mastery> }> {
   const snap = await getDoc(doc(db, "users", studentUid));
   const data = snap.data() ?? {};
-  return { grades: (data.grades as Record<string, TopicGrade>) ?? {}, mastery: (data.mastery as Record<string, Mastery>) ?? {} };
+  return {
+    grades: (data.grades as Record<string, TopicGrade>) ?? {},
+    mastery: (data.mastery as Record<string, Mastery>) ?? {},
+  };
 }
 
 /** Teacher writes a grade + mastery for a student on a topic. */
@@ -342,7 +449,12 @@ export async function setStudentGrade(
   mastery?: Mastery,
 ): Promise<void> {
   const updates: Record<string, unknown> = {};
-  if (grade && grade.outOf) updates[`grades.${topic}`] = { score: grade.score ?? 0, outOf: grade.outOf, ...(grade.feedback ? { feedback: grade.feedback } : {}) };
+  if (grade && grade.outOf)
+    updates[`grades.${topic}`] = {
+      score: grade.score ?? 0,
+      outOf: grade.outOf,
+      ...(grade.feedback ? { feedback: grade.feedback } : {}),
+    };
   if (mastery) updates[`mastery.${topic}`] = mastery;
   if (Object.keys(updates).length === 0) return;
   await updateDoc(doc(db, "users", studentUid), updates);
@@ -422,14 +534,29 @@ export interface ModuleCatalogEntry {
 /** Fixed catalog of assignable modules — routes and practice keys are real. */
 export const MODULE_CATALOG: ModuleCatalogEntry[] = [
   { id: "lab-safety", label: "Lab Safety", route: "/lab-safety", practiceKey: "lab-safety" },
-  { id: "atomic-builder", label: "Atomic Builder", route: "/atomic-builder", practiceKey: "atomic-builder" },
-  { id: "periodic-table", label: "Periodic Table", route: "/periodic-table", practiceKey: "periodic-table" },
+  {
+    id: "atomic-builder",
+    label: "Atomic Builder",
+    route: "/atomic-builder",
+    practiceKey: "atomic-builder",
+  },
+  {
+    id: "periodic-table",
+    label: "Periodic Table",
+    route: "/periodic-table",
+    practiceKey: "periodic-table",
+  },
   { id: "table-game", label: "Placement Trials", route: "/table-game", practiceKey: "table-game" },
   { id: "states", label: "States of Matter", route: "/states", practiceKey: "states" },
   { id: "study", label: "The Study", route: "/study", practiceKey: "conceptsReviewed" },
   { id: "molecules", label: "Molecule Shapes", route: "/molecules", practiceKey: "molecules" },
   { id: "reactions", label: "Reaction Theatre", route: "/reactions", practiceKey: "reactions" },
-  { id: "equation-balancer", label: "Equation Balancer", route: "/equation-balancer", practiceKey: "equation-balancer" },
+  {
+    id: "equation-balancer",
+    label: "Equation Balancer",
+    route: "/equation-balancer",
+    practiceKey: "equation-balancer",
+  },
   { id: "codex", label: "Compound Codex", route: "/codex", practiceKey: "codex" },
   { id: "gas-laws", label: "Gas Laws", route: "/gas-laws", practiceKey: "gas-laws" },
   { id: "titration", label: "Titration Lab", route: "/titration", practiceKey: "titration" },
@@ -443,7 +570,12 @@ export const MODULE_CATALOG: ModuleCatalogEntry[] = [
   { id: "electro", label: "The Voltaic Forge", route: "/electro", practiceKey: "electro" },
   { id: "forces", label: "Invisible Bonds", route: "/forces", practiceKey: "forces" },
   { id: "grimoire", label: "The Grimoire (cards)", route: "/cards", practiceKey: "grimoire" },
-  { id: "identifier", label: "Element Identifier (mobile)", route: "/identifier", practiceKey: "identifier" },
+  {
+    id: "identifier",
+    label: "Element Identifier (mobile)",
+    route: "/identifier",
+    practiceKey: "identifier",
+  },
   { id: "scanner", label: "AR Scanner (mobile)", route: "/scanner", practiceKey: "scanner" },
 ];
 
@@ -487,40 +619,71 @@ export function useClassAssignments(classId: string | null) {
   const [className, setClassName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (!classId) { setQuizzes([]); setMissions([]); setAnnouncements([]); setClassName(null); setLoading(false); return; }
-    setLoading(true);
-    return onSnapshot(doc(db, "classes", classId), (snap) => {
-      const data = snap.data();
-      setQuizzes(((data?.quizzes as QuizDef[]) ?? []).slice().sort((a, b) => b.createdAt - a.createdAt));
-      setMissions(((data?.missions as MissionDef[]) ?? []).slice().sort((a, b) => b.createdAt - a.createdAt));
-      // Pinned first, then newest — the order both the teacher and student see.
-      setAnnouncements(
-        ((data?.announcements as AnnouncementDef[]) ?? [])
-          .slice()
-          .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt),
-      );
-      setClassName((data?.name as string) ?? null);
+    if (!classId) {
+      setQuizzes([]);
+      setMissions([]);
+      setAnnouncements([]);
+      setClassName(null);
       setLoading(false);
-    }, (err) => { console.error("useClassAssignments:", err); setLoading(false); });
+      return;
+    }
+    setLoading(true);
+    return onSnapshot(
+      doc(db, "classes", classId),
+      (snap) => {
+        const data = snap.data();
+        setQuizzes(
+          ((data?.quizzes as QuizDef[]) ?? []).slice().sort((a, b) => b.createdAt - a.createdAt),
+        );
+        setMissions(
+          ((data?.missions as MissionDef[]) ?? [])
+            .slice()
+            .sort((a, b) => b.createdAt - a.createdAt),
+        );
+        // Pinned first, then newest — the order both the teacher and student see.
+        setAnnouncements(
+          ((data?.announcements as AnnouncementDef[]) ?? [])
+            .slice()
+            .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt),
+        );
+        setClassName((data?.name as string) ?? null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useClassAssignments:", err);
+        setLoading(false);
+      },
+    );
   }, [classId]);
   return { quizzes, missions, announcements, className, loading };
 }
 
-/** Read-modify-write one array field on the class doc (create or replace by id). */
-async function upsertClassArrayItem<T extends { id: string }>(classId: string, field: string, item: T): Promise<void> {
+/** Read-modify-write one array field on the class doc (create or replace by
+ *  id) — inside a transaction, so two teachers (or two tabs) saving
+ *  concurrently can't clobber each other's items. */
+async function upsertClassArrayItem<T extends { id: string }>(
+  classId: string,
+  field: string,
+  item: T,
+): Promise<void> {
   const ref = doc(db, "classes", classId);
-  const snap = await getDoc(ref);
-  const list = ((snap.data()?.[field] as T[]) ?? []).slice();
-  const i = list.findIndex((x) => x.id === item.id);
-  if (i >= 0) list[i] = item; else list.push(item);
-  await updateDoc(ref, { [field]: list });
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const list = ((snap.data()?.[field] as T[]) ?? []).slice();
+    const i = list.findIndex((x) => x.id === item.id);
+    if (i >= 0) list[i] = item;
+    else list.push(item);
+    tx.update(ref, { [field]: list });
+  });
 }
 
 async function removeClassArrayItem(classId: string, field: string, id: string): Promise<void> {
   const ref = doc(db, "classes", classId);
-  const snap = await getDoc(ref);
-  const list = ((snap.data()?.[field] as { id: string }[]) ?? []).filter((x) => x.id !== id);
-  await updateDoc(ref, { [field]: list });
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const list = ((snap.data()?.[field] as { id: string }[]) ?? []).filter((x) => x.id !== id);
+    tx.update(ref, { [field]: list });
+  });
 }
 
 /** Create or update a quiz on the class doc (strips empty hints — Firestore rejects `undefined`). */
@@ -589,12 +752,18 @@ export function useClassProfiles(roster: RosterEntry[]) {
   const rosterKey = roster.map((r) => r.uid).join(",");
 
   useEffect(() => {
-    if (roster.length === 0) { setStudents([]); setLoading(false); return; }
+    if (roster.length === 0) {
+      setStudents([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const byUid: Record<string, StudentSnapshot> = {};
     const answered = new Set<string>();
     const flush = () => {
-      setStudents(roster.map((r) => byUid[r.uid] ?? { uid: r.uid, name: r.name ?? r.email, data: null }));
+      setStudents(
+        roster.map((r) => byUid[r.uid] ?? { uid: r.uid, name: r.name ?? r.email, data: null }),
+      );
       if (answered.size >= roster.length) setLoading(false);
     };
     const unsubs = roster.map((s) =>
@@ -609,7 +778,11 @@ export function useClassProfiles(roster: RosterEntry[]) {
           };
           flush();
         },
-        (err) => { console.error("useClassProfiles:", err); answered.add(s.uid); flush(); },
+        (err) => {
+          console.error("useClassProfiles:", err);
+          answered.add(s.uid);
+          flush();
+        },
       ),
     );
     return () => unsubs.forEach((u) => u());
@@ -623,8 +796,10 @@ export function useClassProfiles(roster: RosterEntry[]) {
 /** Sum of the numeric practice counters (skips the `lastActiveAt` timestamp). */
 export function practiceTotal(practice: StudentProfile["practice"]): number {
   if (!practice) return 0;
-  return Object.values(practice as Record<string, unknown>)
-    .reduce<number>((sum, v) => (typeof v === "number" ? sum + v : sum), 0);
+  return Object.values(practice as Record<string, unknown>).reduce<number>(
+    (sum, v) => (typeof v === "number" ? sum + v : sum),
+    0,
+  );
 }
 
 /** Epoch ms of the student's last recorded activity, when derivable. */
@@ -712,7 +887,12 @@ export function idleStudents(
 
 /** Roster-wide tally of each mastery level across every graded topic. */
 export function masteryTally(profiles: (StudentProfile | null)[]): Record<Mastery, number> {
-  const tally: Record<Mastery, number> = { "not-started": 0, developing: 0, proficient: 0, mastered: 0 };
+  const tally: Record<Mastery, number> = {
+    "not-started": 0,
+    developing: 0,
+    proficient: 0,
+    mastered: 0,
+  };
   for (const p of profiles) {
     for (const level of Object.values(p?.mastery ?? {})) {
       if (level in tally) tally[level as Mastery] += 1;
@@ -722,7 +902,11 @@ export function masteryTally(profiles: (StudentProfile | null)[]): Record<Master
 }
 
 /** Class collection totals — cards scanned, compounds forged, forged variants. */
-export interface CollectionTotals { cards: number; compounds: number; forged: number }
+export interface CollectionTotals {
+  cards: number;
+  compounds: number;
+  forged: number;
+}
 export function classCollectionTotals(profiles: (StudentProfile | null)[]): CollectionTotals {
   return profiles.reduce<CollectionTotals>(
     (acc, p) => ({

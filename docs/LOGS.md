@@ -1213,3 +1213,522 @@ class-create-by-teacher are already permitted); the pending Phase-1 deploy
   `wrangler secret put GEMINI_API_KEY` in production.
 - "Send us your account details" surprise copy flagged once as
   phishing-adjacent for a school app; owner kept it.
+
+---
+
+## 2026-11-11 — Living-docs sync to the present system
+
+Full documentation pass bringing every living doc in line with the shipped
+code (verified against `main @ 412bfdf`; no code changes):
+
+- **`DESIGN_DIRECTION.md`** — new **§12 Console design direction** capturing
+  the current teacher / school-admin / super-admin UI rules: one
+  `grimoire-display` family with three accents (teacher emerald, school amber,
+  admin wraith); teacher = student-shell icon rail + `max-w-6xl` content;
+  school/admin = labeled `w-64` glass sidebar + FULL-BLEED content
+  (`md:pl-[17.75rem]`, no max-w cap) with the shared toolbar
+  (search + filter) + `Pager` list pattern; blackletter-on-data ban;
+  role-locked doors (`AdminLogin` "Warden's Door", amber `SchoolLogin`
+  portal, plain `TechLogin` for teachers); the custom 404 ("The Lost
+  Transmutation"). The two superseded §11 console/TechLogin bullets now point
+  at §12.
+- **`FLOW.md`** — lifecycle rewritten to the multi-tenant present: super admin
+  creates school + admin account (D11/D12) → school admin provisions teachers
+  (D16, auto class) → class code → **request → accept** enrolment (D13) +
+  `schoolId` self-heal → DepEd weighted gradebook (config D4 + raw marks D2,
+  grades computed) → AI insights → CSV export → school/`/admin` oversight.
+  Data trail updated; "step-1 actor" gap marked resolved; `/school-login`
+  retirement noted.
+- **`SYSTEM_TECHNICALITIES.md`** — fonts row (Cinzel/Crimson Pro via the
+  grimoire skins), route surface (~55 routes, 3 consoles + role doors +
+  custom 404), §3 rewritten for 4 roles/invites/allowlist + current rules
+  highlights (incl. `weightedScores`), AI table now 8 capabilities
+  (+`aiClassInsights`), data-model summary + TEMP states refreshed.
+- **`ALGORITHM_OF_THE_SYSTEM.md`** — new **§9 DepEd weighted grading**
+  (PS → WS → initial → transmutation floor 60; entered-items-only; computed
+  never stored; pass 75).
+- **`SYSTEM_OVERVIEW.md`** — roles & entrances (4 role-locked doors),
+  teacher/school-admin/super-admin console sections, Firestore map D1–D16,
+  TEMP flags refreshed.
+- **`SCOPE.md`** — last-updated, font rule 8 (Cinzel revision), shipped
+  surface (weighted gradebook, school-admin console, super-admin CRUD), key
+  libs (8 AI capabilities, grading/schools/backup/audit).
+- **`DATA_INVENTORY.md`** — verified date bump + the School Door row reflects
+  the `/school-login` → `/login` redirect.
+
+### School Admin console — Apple-minimal rebuild (owner request)
+
+The owner asked for the `/school` UI to be "as clean and minimalistic as
+Apple's designs". Done, same data/logic, presentation only:
+- New standing reference folder **`reference_ui/`** — Apple's macOS Tahoe
+  press screenshots (Music sidebar, Safari, Control Center, Notes, Messages),
+  WWDC component sheets, and `APPLE_DESIGN_NOTES.md` (the distilled HIG
+  system + AlcheMix adaptation rules). Consult it for any UI discussion.
+- `src/routes/school.tsx`: dropped ArcaneField/glass/grimoire-display for a
+  flat `--color-mist` canvas; flat `--color-card` + hairline cards (no tints);
+  flat `w-60` text-row sidebar with soft amber active pill; big bold sans h1
+  replaces PageHeader; `font-ui` everywhere (no display font, no uppercase
+  eyebrows); neutral stat numbers (semantic pass/fail colors kept); quiet
+  hairline chips/inputs; edge-to-edge blurred mobile bars; flat accent
+  primary buttons replace `btn-arcane`.
+- Precedent recorded as `DESIGN_DIRECTION.md` **§13** (wins over §12 for
+  consoles the owner asks to clean up). `tsc` + `npm run build` clean.
+
+### Super-admin console — Apple-minimal rebuild (same §13 treatment)
+
+`/admin` (`src/routes/admin.tsx`) restyled to match the `/school` rebuild,
+presentation only (all CRUD/backup/audit logic untouched): flat `--color-mist`
+canvas (ArcaneField/glass/grimoire dropped); flat `w-60` text-row sidebar with
+soft wraith active pill (Verifications badge kept); SectionHead = bold sans
+title + gray sub (no eyebrow/blackletter/serif); flat hairline cards replace
+every `glass` panel incl. modals and the row-action menu; QuickStat tiles →
+flat caption + big neutral number (the "To verify" tile keeps its accent fill
+when attention is needed); badges/chips quieted to tinted-text pills; gold/teal
+decorative codes → neutral; filled wraith primary buttons replace `btn-arcane`;
+blurred edge-to-edge mobile bars. `tsc` + `npm run build` clean.
+
+### School-admin Overview — full management dashboard
+
+`/school` Overview now shows everything the admin needs at a glance (owner
+request), all computed client-side from the already-subscribed school-scoped
+docs (no new storage, reads only):
+- Primary tiles (unchanged): Teachers / Classes / Students / At-risk.
+- **Engagement**: active today (practice.lastActiveAt < 24 h), active this
+  week, daily-starter streak holders, total assignment quiz submissions.
+- **Collections & inventory**: Grimoire cards scanned, Codex compounds,
+  forged cards, badges, aurum in circulation, Emporium items owned — summed
+  across every student profile.
+- **Teaching content**: quizzes / missions / bulletins authored across the
+  school's classes, gradebooks set up (x/y classes with score items), active
+  vs archived classes, and a red count of ACTIVE classes whose join code has
+  expired.
+- Pending-teacher-approval banner moved up next to the tiles; grade snapshot
+  and school-code cards unchanged. `SchoolClass` type gained loose
+  `quizzes/missions/announcements` arrays (data was already on the doc).
+  New `MiniStat` primitive keeps it in the §13 Apple-minimal language.
+
+### School-admin console — every tab made data-dense (owner: "intricate")
+
+All five remaining `/school` tabs enriched, read-only, same §13 language:
+- **Teachers**: six-stat summary strip (approved/pending/revoked, classes run,
+  students covered); each row now shows last sign-in (`lastLoginAt`, added to
+  the `SchoolTeacher` type), an avg-final-grade chip across the teacher's
+  classes, and a gradebook-set / no-gradebook-yet chip.
+- **Classes**: summary strip (active, avg class size, gradebooks set x/y, avg
+  of class averages, expired codes in red); each row lists its quiz/mission/
+  notice counts + score items (or "gradebook not set up"), and an expired join
+  code renders the code chip red with an "expired" tag.
+- **Students**: strip grew to 6 stats (+average final, active today); the
+  table gained Q1–Q4 computed quarterly grades, Grimoire card count, starter
+  streak, and a relative "last active" column (practice timestamp, falling
+  back to last sign-in); CSV export now includes all new columns.
+- **Analytics**: two new cards — school-wide Quarter averages bars and a
+  DepEd-descriptor Grade distribution histogram (Outstanding → Did not meet,
+  below-75 in red).
+- **School**: new read-only **System records** card counting everything the
+  school stores (profiles, classes, quizzes/missions/bulletins, score items,
+  raw marks entered, join codes, provisioned emails, admins).
+New shared helpers: `timeAgo`, `lastSeenMs`, `gradingItemCount`. No new
+storage, no new queries — all computed from the already-subscribed docs.
+`tsc` + `npm run build` clean.
+
+### Owner rule: data management = tables; filter in the database
+
+- New root **`REQUIREMENTS.md`** (R1: record lists render as real tables —
+  no card rows; R2: structural filters belong in Firestore queries with
+  `limit`/`startAfter` pagination — never load-all-then-filter; current
+  consoles' client-side filtering noted as debt, fine at pilot scale but
+  required query-side before real deployment). `CLAUDE.md` now points at it;
+  rule mirrored into `DESIGN_DIRECTION.md` §13.
+- `/school` **Teachers** list converted from card rows to a 9-column table
+  (teacher, signed-in, class code, classes, students, avg, gradebook,
+  status, actions) with the ID/selfie review expanding as a `colSpan` row.
+- `/school` **Classes** list converted to a 9-column table (class, teacher,
+  students, avg, quizzes, missions, notices, score items, join code with
+  red expired state). Students tab was already a table. `tsc` + build clean.
+
+### Super-admin console — R1 table conversion
+
+Every record list in `/admin` now renders as a real table (REQUIREMENTS.md
+R1), matching the school console; logic untouched:
+- **Teachers**: Teacher / Email / Class / Status / Actions (Approve–Revoke).
+- **Users**: User / Email / Role / Status / School / Class / Actions
+  (edit, delete). (The Overview's ManageUsers was already a table.)
+- **Classes**: Class / Teacher / Join code / Status / Actions.
+- **Schools**: card grid → table (School / Code / Teachers / Students /
+  Classes / Admins / Status / Actions) with an "Admins" `colSpan` expansion
+  row holding the admin-email list, Add-admin form, and school-code regen.
+- **Verifications**: card grid → table (Educator / Email / AI face check /
+  Submitted / Actions) with the ID + selfie images expanding as a row.
+- **Audit log**: Action / Target / Actor / When columns.
+- **Version Machine** snapshots: Snapshot / Created / Docs / Size /
+  Collections / Restorable / Actions.
+Shared `ROW_BORDER`/`TH`/`THEAD_ROW` table conventions added; unused `Orb` +
+`CountChip` primitives removed. `tsc` + `npm run build` clean.
+
+### School console de-templated (owner: "feels templated and vibe coded")
+
+`/school` shell refined from generic-flat to a branded macOS-style portal:
+- Sidebar is now a grouped **source list**: quiet AlcheMix anchor → the
+  school's own identity block (uploaded logo or brand-colour monogram + name
+  + "School portal") → nav grouped under Manage / Insights / Settings
+  captions (no more flat "Menu") → one-row footer (avatar · email · theme ·
+  sign-out).
+- **Tenant-branded accent**: the console root sets `--school-accent` from
+  `schools.brandColor` (amber fallback) and every accent use (active nav,
+  buttons, focus rings, monogram) reads it — each school re-skins its own
+  console from the School tab's colour picker.
+- Content `h1` is now the active section (school name lives in the sidebar);
+  per-tab subtitles. Cards gained a whisper of shadow; table rows a faint
+  hover fill. Precedent recorded in DESIGN_DIRECTION §13. tsc + build clean.
+
+### School console: final direction — "rich shell, disciplined data"
+
+Owner rejected the flat Apple-minimal look ("templated and vibe coded") and
+asked for the student side's richness. `/school` now wears the grimoire-glass
+chrome again — ArcaneField over bg-arcane, floating glass-strong sidebar
+(school seal with accent ring+glow, gold hairline flourish, gold→accent spine
+on the active row), Cinzel section titles with the school name as eyebrow,
+serif subtitles, glass cards (blur + deep soft shadow) — while KEEPING all the
+Apple-derived data discipline: R1 tables, grouped Manage/Insights/Settings
+nav, neutral tabular numbers, tenant `--school-accent` from brandColor.
+DESIGN_DIRECTION §13 rewritten as the settled synthesis (flat mist-canvas
+consoles explicitly rejected). `/admin` still wears the flat pass — convert on
+request. tsc + build clean.
+
+### School console: professional register pass
+
+Owner: the console "shouldn't look like a school student is using it". Kept
+the rich grimoire-glass chrome but made every word administrator-grade:
+sidebar eyebrow "School portal" → "Administration"; tab subtitles rewritten
+in plain institutional English; "Collections & inventory" → "Platform usage ·
+collections" with feature names framed as usage metrics ("element cards
+(Grimoire)", "aurum in circulation", "reward-shop purchases"); "Streak
+holders" → "Daily streaks"; "✦ AI" badge → "AI-generated"/"Rule-based";
+seal glow softened. Rule recorded in DESIGN_DIRECTION §13 ("professional
+register"). tsc + build clean.
+
+## 2026-11-16 (Sunday)
+
+### School console: reviewer-feedback UX pass (layout, charts, pills, sticky actions)
+
+Applied the external UX review of `/school` (reference boards: Student Result
+Management System / Eduplex), all inside the §13 "rich shell, disciplined
+data" direction — `src/routes/school.tsx` only:
+
+- **Overview restructured**: greeting strip ("Good morning, <name>" + copyable
+  school-code chip top-right); FIVE KPI tiles max (Teachers / Classes /
+  Students / School average / At risk), each a tinted icon plate + big number
+  (`StatTile` reshaped); "needs attention" banners (pending approvals, expired
+  join codes) surfaced directly under the KPIs instead of buried at the
+  bottom; then a **2/3 main column + 1/3 side rail** grid. Rail = Quick access
+  icon grid (6 shortcuts), **Notice board** (latest class bulletins across the
+  school, pinned first, "View all"), and the school-code card. The 18-stat
+  flood (collections / teaching content) demoted below the fold in the main
+  column. Content column widened `max-w-5xl` → `max-w-6xl`.
+- **Charts**: new `SDonut` (SVG donut) — Analytics "Grade distribution" now
+  renders donut + legend with counts/percentages (DepEd bands, school avg in
+  the centre); new `SSpark` sparkline — Engagement card charts students by
+  day-of-last-activity over 14 days. "Export report" CSV button added to
+  Analytics (summary + per-class + quarter + component + topic averages).
+- **Status pills**: shared `SPill` (good/warn/bad/muted). Teacher status
+  ("rejected" now reads **Revoked**), gradebook Set/Not set, class Archived,
+  score-items "Not set" all render as tinted pill chips, not bare words.
+- **Sticky action columns**: `STICKY_CELL` pins the trailing column
+  (Teachers → Actions incl. Review ID/Revoke; Classes → Join code) while the
+  table scrolls, near-opaque bg + edge shadow — actions never off-screen.
+- **Empty states now carry a primary CTA**: Students → "Copy school code",
+  Classes → "Add a teacher" (jumps to Teachers), Analytics → "Check gradebook
+  setup" (jumps to Classes).
+- **Fixes folded in**: "Avg of class avgs" replaced with the student-weighted
+  **School average** (averaging averages distorts with uneven class sizes);
+  stray hardcoded `75` in `SBar` now uses `PASS`; Add-a-teacher form got
+  proper labels above each field (name / email / temporary password).
+
+tsc + build clean. Not done (bigger scope, flagged to owner): school-wide
+bulletin authoring, terms/attendance/CSV-import/parent layer, school-scoped
+audit-log viewer, light-mode brand richening.
+
+### School console: always-on charts + "Data access" (own-database) card
+
+Owner follow-up: graphs were all data-gated (a school with no grades saw
+zero charts), and a school admin had no way to get at their own records.
+
+- **Charts that exist from day one** (Overview): Engagement card now leads
+  with an `SDonut` (Active today / earlier this week / inactive 7 d+, active
+  count in the centre) beside the stat grid, with the 14-day last-activity
+  `SSpark` below (always rendered); new **Enrolment by class** card — accent
+  bar per active class (top 8 by size) — needs only classes + students, no
+  grades. The grade-gated visuals (snapshot bars, Analytics donut) still
+  appear once grades exist.
+- **Data access card** (School tab): per-collection CSV exports (teachers /
+  student roster / classes) + a **full JSON export** of everything the school
+  stores (school doc, teachers, classes, student profiles incl. grades), all
+  client-side downloads of data the admin is already authorised to read.
+- **School-scoped audit trail**: `logAudit` now stamps each entry with the
+  actor's `schoolId` (cached per session); new `useSchoolAuditLog(schoolId)`
+  (DB-side equality filter per R2, client sort — avoids a composite index);
+  `firestore.rules` auditLog read extended to
+  `isSchoolAdmin() && resource.data.schoolId == me().schoolId`. The Data
+  access card renders the last 50 entries (when / by / action / target).
+  Pre-stamping entries stay super-admin-only.
+- NOTE: `firebase deploy --only firestore:rules` FAILED from this machine
+  (403 — CLI account lacks serviceusage on alchemix-grimoire). Rules edit is
+  committed in `firestore.rules` but NOT live until the owner deploys.
+
+tsc + build clean.
+
+### School console: "The Administrator's Ledger" pass
+
+Implemented the owner-supplied design concept (ceremony in the chrome,
+clarity in the data) across `/school`:
+
+- **One alert per page**: new `AlertBanner` (single card, red/gold left
+  spine, one truncating row per issue) replaces the two wrapped attention
+  tiles the owner flagged as "ugly placement" — Overview (expired codes +
+  pending approvals), Teachers (pending), Classes (expired), Students
+  (below pass mark). Always above the KPIs.
+- **Palette jobs**: school/class codes now render via gold `CodeChip`
+  (official, not interactive); violet removed from KPI tiles and committed
+  as data-viz only; `--chart-1…5` tokens (teal/gold/amber/violet/muted) set
+  on the console root — SSpark, the engagement donut and enrolment bars now
+  draw from them.
+- **Rail pattern everywhere**: Teachers, Classes and Students are now 2/3
+  main + 1/3 rail like Overview. Teachers rail = Add-a-teacher form (moved
+  out of the roster card, stacked labeled fields, full-width button) +
+  school code. Classes rail = Expired join codes list + Gradebooks-not-set
+  list. Students rail = Export CSV card (moved out of the toolbar, shows
+  current-view count) + At-risk top-5 (click → full report) + directory
+  note.
+- **Counters demoted**: the 18 platform/content counters on Overview sit
+  behind a native `<details>` "Platform usage" disclosure.
+- **Kit formalised**: `EmptyState` (icon + line + one CTA) now used by
+  Students/Classes/Analytics empty states; `AlertBanner`, `CodeChip` added.
+- **Type pass**: 10px tier eliminated (sed sweep 10→11px, 9→10px); page
+  subtitle serif dropped in the console (sans 13px). NOTE: Cyberjunkies IS
+  properly loaded (public/fonts/*.ttf + @font-face) — kept; EB Garamond
+  stays a global token for student surfaces, no longer used in /school.
+
+tsc + build clean.
+
+### Design-skill audit of /school + revision pass
+
+Ran the installed design skills' rubrics (hallmark Floor, unslop, impeccable
+craft-floor, frontend-design, ui-ux-pro-max priorities, Web Interface
+Guidelines) against the console via three parallel audit agents, then applied
+the surviving findings (project DESIGN_DIRECTION wins on conflicts):
+
+- Removed `transition-all` animating width/height on every bar/sparkline.
+- Un-nested the AI-narrative cards-in-cards (inner rows → hairline borders);
+  recommendation accent-dot bullets → muted dashes.
+- Table column heads de-capsed (sentence case, untracked) — chrome eyebrows
+  and nav group labels stay per §13.
+- One input voice: `INPUT`/`INPUT_CLS` retired, every form field uses SINPUT
+  (visible accent focus border); placeholder opacity raised /30→/50.
+- A11y: StudentReport modal got role=dialog/aria-modal/Escape/focus-in/focus-
+  restore; SFilterSelect takes a required aria-label (3 call sites); search
+  inputs labelled; desktop sidebar nav sets aria-current; `scope="col"` on
+  every th; Reject now confirms like Revoke; avg cells carry a "Below pass
+  mark" title so pass/fail isn't color-only; AlertBanner rows without an
+  action render as text, not no-op buttons; spinners get
+  motion-reduce:animate-none.
+- Palette jobs enforced: KPI icon plates neutralized (semantic color only on
+  School average / At risk); engagement MiniStats de-tinted; `text-white` →
+  `text-mist`; last `text-[10px]` remnants → 11px; `› ` glyph affordances →
+  ChevronRight icon / dropped from link copy.
+- Overview dedup: Grade snapshot no longer repeats avg/passing/at-risk as 4xl
+  numbers (KPI row owns them; snapshot keeps the quarter bars); greeting-
+  strip code chip removed (rail card + quick action remain).
+- Card padding unified p-6→p-5; hover fills standardized to 5% mix.
+
+Deferred (logged, not applied): 13px band collapse, CodeChip unification in
+table rows, Button extraction, on-accent contrast computation for arbitrary
+brandColors, shadow tokens, sub-44px desktop targets. Skipped as
+owner-settled: gold divider/spine gradients, seal glow, chrome eyebrows.
+
+Also: docs/SKILLS_GUIDE.pdf — a guide to the 15 installed skills (usage,
+trigger modes, invocation formats, combos), rendered via headless Chrome.
+
+tsc + build clean.
+
+## 2026-11-16 (Sunday) — school-admin console audit fixes (all findings applied)
+
+Full design + UX/a11y audit of the school-admin surfaces (`/school`, sign-in
+flow) against the installed skills (unslop, web-design-guidelines,
+ui-ux-pro-max, tasteskill) + DESIGN_DIRECTION/REQUIREMENTS; every finding
+implemented.
+
+R2 / data:
+- `useSchoolStudents` now narrows `role == "student"` in the QUERY; all three
+  school hooks (`students/teachers/classes`) expose `loading` + `error`.
+- Console data is subscribed ONCE in `SchoolDashboard` and shared with every
+  tab via a `SchoolData` prop — tab switches no longer re-subscribe and
+  re-download the collections.
+
+Robustness:
+- `getSchool` failure no longer strands the admin on "Loading your school…"
+  — error card with Retry. BrandingCard save failures surface inline; hook
+  snapshot errors render a console-wide alert strip instead of fake-empty
+  tables; Classes tab gates on loading (no empty-state flash).
+
+Accent / theming:
+- Contrast-guarded tenant accent: brandColor is derived into a per-theme pair
+  (darkened vs the light surface, lightened vs the dark one, to 4.5:1) via a
+  `.school-shell` style pair — the "on-accent contrast computation" deferred
+  on 11-16 is now DONE. Branding card notes the auto-deepening.
+- Donut "Satisfactory" band ACCENT→`--chart-3`; duplicate emerald band
+  stepped; student-name hover amber→accent; created-class code teal→gold;
+  `#9a6207` hoisted to `DEFAULT_BRAND`; activity spark fed `--chart-1`.
+
+Light-mode / slop fixes:
+- `bg-black/40` ID backdrop → slate-sunken mix; sticky-cell shadow 50%→18%
+  black; active-nav gradient spine marker deleted (soft fill only, §13);
+  fontWeight 450→400; SDonut 9px caption→11px; sub-45% small text raised to a
+  /55 floor file-wide; Sparkles "✨ AI" button → plain text; Loader2 spinners →
+  FlaskMark (§11); StatTile reading order aligned with MiniStat.
+
+UX / a11y:
+- Tab lives in the URL (`?tab=` via validateSearch) — refresh/Back work.
+- Native `confirm()` replaced by a themed `ConfirmDialog` (Reject, Revoke,
+  full-JSON export w/ privacy caution). SPager windows page numbers (1 … n).
+- Teacher temp password: reveal toggle, `autoComplete="new-password"`, and
+  shown once in the success panel (was unrecoverable on typo).
+- Mobile bottom bar 6→4 tabs + More sheet (§7b); 44px-class touch targets on
+  mobile header; aria-expanded/controls on Review ID; aria-live "Code copied"
+  on every copy affordance; sr-only values for sparklines/quarter bars;
+  below-pass quarter cells underlined + titled (not color-only); truncated
+  names/notices carry `title`; Notice board "View all" dead-end removed.
+- SchoolLogin/SchoolDoor: htmlFor/id on all labels, role=alert errors, focus
+  rings on SchoolDoor inputs, debounced+race-guarded class-code lookup,
+  🔑/⚠/×/✓ glyphs → lucide, softened card shadow, 10px→11px, sentence-case
+  labels, serif-italic console subtitle → sans.
+- StudentReport dialog: real focus trap added (Tab wraps inside).
+
+Docs: DESIGN_DIRECTION §13 de-contradicted (flat-Apple bullets struck as
+superseded; settled synthesis + addenda are the single authority).
+
+tsc + eslint + build clean.
+
+## 2026-11-16 (Sunday) — teacher + platform-admin console enhancement pass
+
+Deep audits (design skills + DESIGN_DIRECTION + R1/R2) of the remaining two
+console sides, then full implementation — bringing /teacher and /admin up to
+the conventions set on /school earlier today.
+
+Shared kit (new `src/components/console-kit.tsx`):
+- `ConfirmDialog` (generalized: tone/accentColor/cardStyle), `pageWindow`,
+  and `CodeChip` (gold, aria-live "Code copied") extracted from school.tsx;
+  all three consoles now import them.
+
+Platform admin (`/admin`, AdminLogin, lib/admin+backup+audit):
+- Tab in URL; all 8 native confirm() → ConfirmDialog; deleting a school now
+  requires TYPING its name (RESTORE-gate pattern); Overview user table
+  paginated; both pagers windowed; stuck-busy rows fixed (try/catch/finally
+  everywhere); every mutation surfaces role="alert" errors; hooks expose
+  loading+error (useAllClasses finally has loading) so tabs show FlaskMark
+  panes instead of fake-empty states; DataTab messages carry ok/error kind;
+  Modal got dialog semantics + focus trap; bulk delete chunks via
+  allSettled with a deleted/failed report; chart tokens --chart-1..5 power
+  MembersBySchool (sr-only values, "+N more schools" note); 10px/9px purged;
+  text-white → text-mist; QuickStat hardcoded whites tokenized + dead prop
+  removed; CodeChip on all school/class codes; label associations, aria on
+  menus/checkbox indeterminate/search fields; truncation titles; AuditTab
+  database-side "Load more" + filter; export/restore progress callbacks;
+  AdminLogin pill eyebrow flattened, emoji → lucide, role="alert".
+
+Teacher console (`/teacher`, TechLogin, lib/teacher):
+- classId lifted to the console with a resync effect — tabs no longer render
+  fake-empty on first load or after archiving; classes loading gates tabs;
+  tab in URL; 5 window.confirm → ConfirmDialog; createClass and every
+  mutation (join requests, quiz/mission/notice deletes, pin, evidence
+  review) now catch + surface role="alert" errors; upsert/removeClassArray
+  run in a Firestore TRANSACTION (concurrent-save loss fixed);
+  acceptJoinRequest is a writeBatch.
+- R1: roster, Starters, Collections, QuizResults converted from card piles
+  to real tables with search + windowed pagers (also on Matrix).
+- 11 Loader2 spinners → FlaskMark/busy text; focus styles on every field
+  (was outline-none with nothing); visible labels/aria on all authoring
+  fields + radios; 14px icon buttons → 32px hits; 9/10px → 11px; muted
+  floor /55; text-white → text-mist; StatTile numbers de-Cinzel'd.
+- Direction: teal→violet spine gradient deleted; chart tokens on root;
+  mastery bar recoloured + sr-only counts; craft tier counts inline;
+  aria-pressed on pills/toggles; mobile More sheet is a real dialog;
+  rail tooltips on keyboard focus; uppercase-tracked buttons sentence-
+  cased; h1 = active section (greeting demoted); game-voice labels →
+  professional register; record titles font-ui; ★/→ glyphs → icons/words;
+  hover-lift motion removed; shared fmtDate; Performance nav icon
+  Sparkles → TrendingUp.
+- TechLogin: label association, show/hide password + caps-lock hint,
+  role="alert", 11px floor, any-cast removed.
+
+Gradebook + verification (WeightedGradebook, TeacherVerification):
+- Grade writes no longer fail silently (ScoreCell/Setup save errors surface
+  as role="alert"); "✦ AI" badge → "AI-generated"/"Rule-based"; gradient
+  avatar flattened; serif console copy → sans; FlaskMark loaders; sr-only
+  pass/fail + underline in the entry grid; aria-pressed on pills/tabs; CSV
+  reuses BOM'd downloadCsv; item editor got visible labels.
+- Verification flow can't get stuck (catch + retry on load, guarded
+  submit), camera stream leak on unmount fixed, spinning flask → FlaskMark,
+  gold glow ≤16%, black-slab backdrops tokenized.
+
+tsc + eslint + build clean across all fifteen touched files.
+
+## 2026-11-16 (Sunday, late) — school console unslop composition pass
+
+Owner flagged /school as still looking vibecoded. Root cause: earlier passes
+fixed craft details (tokens/contrast/a11y) but not composition — every card
+had equal visual weight, a Cinzel heading, and accent-tinted decoration.
+Applied the unslop method (quiet chrome, one bright element):
+
+- 27 Cinzel card titles → sans 15px semibold; font-display now only on the
+  h1, mobile header title, and seal monogram.
+- Seal glow removed; gold gradient sidebar divider → plain hairline;
+  "Administration" + nav group labels de-tracked/de-uppercased and
+  neutralized; page eyebrow de-accented (0.14em, parchment/55).
+- Greeting headline ("Good morning, X") → date-led strip ("Sunday,
+  November 16" + supporting line).
+- Quick access: 3x2 accent-chip tile grid → quiet shortcut list rows
+  (neutral icons, chevron, hover tint only).
+- Engagement donut: one highlight hue (teal) + neutral parchment steps —
+  the screen's single bright element; gold/muted multi-hue ring retired.
+- New DESIGN_DIRECTION addendum records the precedent for all consoles.
+
+tsc + eslint + build clean.
+
+## 2026-11-16 (Sunday, night) — school Overview: surface hierarchy + empty-state hero
+
+Owner shared a light-mode screenshot: everything was one muddy beige (CARD
+mixed translucent slate-sunken — in light mode nearly the same value as the
+canvas), the header was doubled (Overview block + date strip, school name
+3x, "…stands today, School." name-fallback bug), and a 0-student school
+rendered as a dead grid of zeros.
+
+- CARD now derives from the `--card` token (white in light, twilight navy
+  in dark) at 90% + blur — real card-vs-canvas separation in light mode;
+  shadow softened 0.18→0.08. STICKY_CELL follows the token too.
+- ONE title block: eyebrow (school) + h1 (section) + date right-aligned on
+  the baseline; the duplicate date strip and its name-fallback bug removed;
+  per-tab filler subtitles dropped; h1 sized down (2xl/3xl).
+- New first-run hero on Overview while students == 0: "Set up {school}" —
+  a 3-step checklist (add teachers ✓/CTA, share class codes, students
+  join + live CodeChip of the first class code). Engagement and Enrolment
+  cards hidden until students exist (a ring of zeros says nothing).
+
+tsc + eslint + build clean.
+
+## 2026-11-16 (Sunday, later) — school console: Administrator's Ledger shell
+
+Owner: still generic — colors not clean, sidebar a template. Redesigned the
+shell around a concept from the product's world (the registrar's ledger):
+
+- New constant tokens --ledger/--ledger-ink/--ledger-gold (styles.css):
+  full-height flush night-navy spine, gold-ringed round school seal, gold
+  active page + gold hairline right edge; same in both themes.
+- ArcaneField + bg-arcane removed from /school — calm --mist paper canvas,
+  bright --card record cards (the muddy wash is gone).
+- Gold double hairline rule under the page title (single ornament).
+- KPI row → one hairline-divided ledger strip (gap-px grid, filler cell for
+  odd layouts); StatTile is now a bare cell, frame on the container.
+- DESIGN_DIRECTION addendum records the ledger-shell precedent.
+
+tsc + eslint + build clean.

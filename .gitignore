@@ -43,3 +43,6 @@ public/images/alchemix-hero-banner.png
 # Build output
 .output/
 .wrangler/
+
+# Claude local settings
+.claude/settings.local.json

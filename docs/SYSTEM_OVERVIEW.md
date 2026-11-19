@@ -1,5 +1,5 @@
 # AlcheMix — System Overview
-_Last updated: 2026-09-09 (reflects the live codebase on main @ 536bcb9)_
+_Last updated: 2026-11-11 (reflects the live codebase on main @ 412bfdf)_
 
 ## What it is
 An alchemy-themed chemistry education platform for middle/high-school
@@ -16,14 +16,24 @@ capture companion (AR scanner, scavenger hunt).
 - AI: Gemini via server functions, keyless rule-based fallback everywhere
 - Hosting target: Firebase Hosting (.output/public), deploy via nitro
 
-## Roles & entrances
-- Student  → /login  (violet door)         → lands at /app
-- Teacher  → /educator (gold Educator's Door) → lands at /teacher
-- Admin    → either door                    → lands at /admin
-Sign-in is role-aware: both doors read users/{uid}.role after auth and
-route accordingly, so the "wrong" door still lands you in the right room.
-/signup?role=teacher preselects the educator tab. Teacher accounts need
-status "approved" (ID verification flow, or admin approval).
+## Roles & entrances (multi-tenant since 2026-10-14)
+Four roles on users/{uid}.role: student · teacher · school_admin · admin
+(super admin, email-allowlisted in src/lib/admin.ts + firestore.rules).
+
+- Student      → /login (grimoire door) or /school-signup (class-code door,
+                 request → teacher accepts)            → lands at /app
+- Teacher      → /teacher/login (plain TechLogin)       → lands at /teacher
+                 (also /educator, the gold Educator's Door)
+- School admin → /school/signin (amber SchoolLogin)     → lands at /school
+- Super admin  → /admin/login ("The Warden's Door")     → lands at /admin
+
+All doors are role-locked (wrong role is signed out and bounced); sign-in is
+role-aware via homeForRole(). /school-login is retired → redirects to /login.
+Teachers are normally PROVISIONED by their school admin (auto-approved, a
+class auto-created); self-signed-up teachers go through ID + face-match
+verification and approval. Hierarchy: super admin creates schools (+ school
+code, onboards teachers) → school admin runs one school → teacher runs
+classes (class code enrols students).
 
 ## Student side
 Shell (src/components/StudentShell.tsx):
@@ -70,29 +80,58 @@ Module guidance: ModuleShell accepts a `guide` prop — a numbered "What to
 do here" strip under any module header (States of Matter wired so far).
 
 ## Teacher side (/teacher)
-Same design language: glass rail (6 sections), mobile top bar + tabs.
-- Classes: create class → 6-char join code (doc id), roster chips
-- Gradebook: per-student topic scores + mastery (teacher-entered — the
-  only real grades in the system; practice counters are engagement only)
+Student-shell design language: slim glass icon rail (10 sections: Overview,
+Classes, Gradebook, Performance, Starters, Collections, Evidence, Quizzes,
+Missions, Bulletin), emerald accent, content max-w-6xl; mobile top bar +
+bottom tabs + "More" sheet.
+- Classes: create/rename/archive → 6-char join code (regenerable, 30-day
+  expiry); join-request inbox (accept/reject)
+- Gradebook: DepEd K-12 WEIGHTED model — WW/PT/QA components (default
+  40/40/20, editable per class), 4 quarters, flexible score items; quarterly
+  grade via the DepEd transmutation table (floor 60), final = quarter average,
+  pass 75. Raw marks on users/{uid}.weightedScores; grades computed, never
+  stored. CSV export (buildClassGradesCsv). AI class insights (weak areas /
+  at-risk / recommendations, keyless fallback). Legacy 5-topic grades+mastery
+  remain. Practice counters are engagement only — never grades.
+- Performance: live class matrix (topic stages, craft tier, trial stars,
+  engagement) + struggling-concepts radar
 - Evidence: scavenger-hunt submission review (approve fallback finds)
-- Performance: live class matrix — topic stages, CRAFT TIER column,
-  trial stars, engagement — plus struggling-concepts radar
-- Quiz Builder & Missions: authored content stored on the class doc
+- Quiz Builder, Missions, Bulletin: authored content stored on the class doc
 
-## Admin (/admin)
-Seeded by email allowlist (ramalusubov@gmail.com — also hardcoded in
-firestore.rules isAdmin()). Teacher ID + face-match verification review,
-user/class management.
+## School admin (/school)
+School-scoped console (amber accent, labeled w-64 glass sidebar, full-bleed
+content): Overview · Teachers (provision full teacher accounts —
+name/email/password, auto-approved, class auto-created; approve/revoke) ·
+Classes (each teacher's class code, copyable) · Students (school-wide) ·
+Analytics (school-wide AI insights via aiClassInsights, keyless fallback) ·
+School (branding: name, logo, color; school code is super-admin-only to
+regenerate). All reads/writes rules-gated on matching schoolId.
 
-## Data (Firestore) — see docs/DATA_INVENTORY.md for the full D1–D10 map
-- users/{uid}            profile: role/status, grades, mastery, practice,
-                         grimoire/compounds/forged, trials, aurum, streaks,
-                         craft, walkthroughDone, …
-- users/{uid}/evidence   scavenger submissions
-- classes/{CODE}         class + quizzes[] + missions[]; roster subcollection
-- duels/{id}             async PvP battles
-- verifications/{uid}    teacher ID verification
-- config/modules         curator visibility doc: hidden: string[]
+## Super admin (/admin)
+Email allowlist (ADMIN_EMAILS in src/lib/admin.ts, mirrored in
+firestore.rules isAdmin()). Violet (wraith) accent, labeled sidebar,
+full-bleed. 8 sections: Overview · Schools (create school + its admin
+account in one step, secondary-app pattern) · Verifications (ID + face-match
+review, live badge count) · Teachers · Users (full CRUD; role/status/school
+only — grades are never admin-editable) · Classes · Data & Backups (JSON
+export, Version Machine snapshots in backups/{id}, import/rollback) ·
+Audit log (append-only auditLog, super-admin read).
+
+## Data (Firestore) — see docs/DATA_INVENTORY.md for the full D1–D16 map
+- users/{uid}             profile: role/status/schoolId, grades, mastery,
+                          weightedScores, practice, grimoire/compounds/forged,
+                          trials, aurum, streaks, craft, walkthroughDone, …
+- users/{uid}/evidence    scavenger submissions
+- classes/{ID}            class + quizzes[]/missions[]/announcements[] +
+                          grading config + schoolId; roster + requests subcols
+- schools/{id}            school: name, 6-char code, branding, teacherEmails[]
+- schoolAdminInvites/{em} email → schoolId (promotes to school_admin)
+- teacherInvites/{email}  email → schoolId (promotes to approved teacher)
+- duels/{id}              async PvP battles
+- verifications/{uid}     teacher ID verification
+- auditLog/{id}           append-only record of privileged mutations
+- backups/{id}            Version Machine snapshots (super admin)
+- config/modules          curator visibility doc: hidden: string[]
 
 ## Module curation (hiding unfinished work)
 Two layers, composed as a union:
@@ -111,8 +150,10 @@ NOTE: this is curation, not access control — direct URLs still work.
 2. Walkthrough PREVIEW_ALWAYS_OFFER = true (offer pops on every /app
    visit) — set false for first-login-only.
 3. Live rules in the Firebase console may lag the repo's
-   firestore.rules — the console is currently the only deploy path
-   (local Firebase CLI is not logged in).
+   firestore.rules — re-deploy after rules changes (most recently:
+   weightedScores in the teacher-writable keys, auditLog, backups,
+   user-delete) via `firebase deploy --only firestore:rules`
+   (owner runs the interactive login).
 4. Test teacher account: teacher@alchemix.test / Cauldron#2026
    (role teacher, status approved).
 

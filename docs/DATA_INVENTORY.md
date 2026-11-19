@@ -13,7 +13,8 @@
 > the diagram rather than inventing new collections). If code and this file
 > disagree, the code wins — update this file in the same commit.
 >
-> Last verified against the code: 2026-11-01 (full data-flow audit).
+> Last verified against the code: 2026-11-11 (console-surface re-check; full
+> data-flow audit 2026-11-01).
 
 ---
 
@@ -24,12 +25,12 @@
 | Feature | Route / file | Data touchpoints |
 |---|---|---|
 | Sign up / login (email+password, Google popup) | `/login`, `/signup` · `src/lib/auth.ts` | Firebase Auth **D1**; creates/merges `users/{uid}` **D2**; email signups go **verify-before-create** via `src/lib/email-verify.ts` → Brevo (**E7**) — stateless (HMAC token, no store), account only created after the 6-digit code checks out |
-| School Door (school-code signup/login, split from the general pages) | `/school-signup`, `/school-login` · `src/components/SchoolDoor.tsx` | Firebase Auth **D1**; live code lookup on `classes/{CODE}` **D4**; **request-based** enrolment — `requestToJoinClass` writes `classes/{ID}/requests/{uid}` **D13** + stamps `users/{uid}.pendingClassId/.pendingClassName`. The roster entry **D5** + `classId/className` stamp happen later, when the teacher accepts (`acceptJoinRequest`). |
+| School Door (class-code signup; `/school-login` is retired — it `beforeLoad`-redirects to `/login`) | `/school-signup` · `src/components/SchoolDoor.tsx` | Firebase Auth **D1**; live code lookup on `classes/{CODE}` **D4**; **request-based** enrolment — `requestToJoinClass` writes `classes/{ID}/requests/{uid}` **D13** + stamps `users/{uid}.pendingClassId/.pendingClassName`. The roster entry **D5** + `classId/className` stamp happen later, when the teacher accepts (`acceptJoinRequest`). |
 | Role gating (student / teacher / admin) | `src/lib/auth.ts`, `src/lib/admin.ts` | reads `users/{uid}.role`, `.status`; admin allowlist is hardcoded (`ADMIN_EMAILS`) |
 | Teacher ID + face-match verification | `/teacher` onboarding · `src/lib/admin.ts`, `src/lib/facematch.ts` | writes `verifications/{uid}` **D7** (downscaled ID + selfie JPEGs as data URLs); admin approval flips `users/{uid}.status` |
 | Admin console (full user + class + school CRUD, verification review) | `/admin` · `src/lib/admin.ts` | reads/writes **D2**, **D4**, **D7**, **D11**; audits to **D14** |
 | Admin · Data & Backups (export · Version Machine · import/rollback) | `/admin` → Data tab · `src/lib/backup.ts` | reads D2/D4/D7/D11/D14 → JSON; snapshots to **D15**; restore writes back where rules allow; audits to **D14** |
-| School-admin console (Overview, Teachers, Classes, Students, Analytics, School) | `/school` · `src/routes/school.tsx`, `src/lib/schools.ts` | scoped to **one** school. Reads teachers (`useSchoolTeachers`, D2 where `schoolId`+`role=teacher`), classes (`useSchoolClasses`, D4 where `schoolId`), and now **students school-wide** (`useSchoolStudents`, D2 where `schoolId`); computes grades via D4 `grading` + D2 `weightedScores` (lib/grading.ts). Writes: provision teachers (`createTeacherAccount` → D2+D4), approve/revoke (`setTeacherStatus`, D2 `status`), branding (D11 name/logo/brandColor). School-wide **AI analytics** via `aiClassInsights` (**E3**, keyless fallback). All reads gated by matching `schoolId` (firestore.rules). |
+| School-admin console (Overview, Teachers, Classes, Students, Analytics, School) | `/school` · `src/routes/school.tsx`, `src/lib/schools.ts` | scoped to **one** school. Reads teachers (`useSchoolTeachers`, D2 where `schoolId`+`role=teacher`), classes (`useSchoolClasses`, D4 where `schoolId`), and now **students school-wide** (`useSchoolStudents`, D2 where `schoolId`); computes grades via D4 `grading` + D2 `weightedScores` (lib/grading.ts); the Overview additionally aggregates D2 engagement/collection fields (`practice.lastActiveAt`, `starterStreak`, `assignmentResults`, `grimoire`, `compounds`, `forged`, `badges`, `aurum`, `inventory`) and D4 content arrays (`quizzes`/`missions`/`announcements`) — read-only, nothing stored. Writes: provision teachers (`createTeacherAccount` → D2+D4), approve/revoke (`setTeacherStatus`, D2 `status`), branding (D11 name/logo/brandColor). School-wide **AI analytics** via `aiClassInsights` (**E3**, keyless fallback). All reads gated by matching `schoolId` (firestore.rules). |
 
 ### 1.2 Student learning modules
 
@@ -271,10 +272,13 @@ state.
 
 ### D14 — Firestore `auditLog/{autoId}`
 Owner: `src/lib/audit.ts`. Append-only, tamper-evident record of every
-privileged mutation `{at, actorUid, actorEmail, action (dotted verb),
-targetType?, targetId?, targetLabel?, details?}`. Written best-effort by the
-school/user/verification/class/backup helpers; **readable by the super admin
-only**; never updated or deleted (rules enforce it).
+privileged mutation `{at, actorUid, actorEmail, schoolId (actor's tenant,
+null for super admin — added 2026-11-16), action (dotted verb), targetType?,
+targetId?, targetLabel?, details?}`. Written best-effort by the
+school/user/verification/class/backup helpers. Read: super admin sees all;
+a school admin reads entries matching their own `schoolId`
+(`useSchoolAuditLog` — DB-side equality filter, client sort; surfaced in the
+School tab's Data access card). Never updated or deleted (rules enforce it).
 
 ### D15 — Firestore `backups/{autoId}` (the super admin's "Version Machine")
 Owner: `src/lib/backup.ts`. One doc per saved snapshot `{createdAt,

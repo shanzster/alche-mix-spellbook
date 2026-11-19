@@ -4,7 +4,7 @@
 > It defines what AlcheMix IS, what is shipped, what is planned, and what is
 > deliberately OUT of scope. Deeper background: `FEATURE_BRAINSTORM.md`
 > (gap analysis vs 25 chem-ed platforms) and `docs/brainstorm/` (research pack).
-> Last updated: 2026-09-02.
+> Last updated: 2026-11-11.
 
 ## What AlcheMix is
 
@@ -55,12 +55,16 @@ Gemini (`GEMINI_API_KEY`, server-only via `createServerFn`) · Nitro/Cloudflare.
 7. **Both themes, mobile-friendly, token-based styling.** Every surface must
    work in dark and light mode using the existing CSS tokens; wide content
    scrolls horizontally in its own container.
-8. **The font system (owner-set, 2026-09-03).** Three voices, never mixed up:
-   `--font-display` (Cyberjunkies) ONLY for the brand mark, page titles (h1)
-   and big hero text (element symbols, scores, formulas); `--font-sans`
-   (system sans, aliased as `--font-ui`) is the body and interface font for
-   everything else; `--font-serif` (EB Garamond) only for subtitles and
-   flavour text. Never put the display font on small labels.
+8. **The font system (owner-set 2026-09-03; display voice revised
+   2026-10-28).** Three voices, never mixed up: the display voice — **Cinzel**
+   inside the grimoire skins (`.grimoire-skin`/`.grimoire-display`), with
+   Cyberjunkies as the brand-mark fallback — ONLY for page titles (h1) and big
+   hero text; `--font-sans` (system sans, aliased as `--font-ui`) is the body
+   and interface font for everything else (names, scores, codes, buttons —
+   data NEVER wears the display font); `--font-serif` (Crimson Pro /
+   EB Garamond) for subtitles, body prose on marketing pages, and flavour
+   text. Full visual direction: `docs/DESIGN_DIRECTION.md` (consult before ANY
+   visual work; §12 covers the teacher/school/admin consoles).
 
 ## Shipped surface (current)
 
@@ -111,15 +115,25 @@ conservative caching) · per-element **study pages** at `/element/{symbol}`
 and lore; the periodic table navigates there on tap (no modal).
 
 **Teacher:** an **Overview** dashboard (active-today, mastery pulse,
-needs-attention) · classes/join codes · gradebook (5 topics) · **Performance
-tab** (class matrix, drill-downs, struggling-concepts radar) · **Daily
-Starters** streak oversight · **Collections** (Grimoire/Codex oversight) ·
-scavenger evidence review · **Quiz Builder** (with curriculum seeding + live
-class results) · **Mission Configurator** · **Bulletin** (notices the class
-sees on their Assignments page) — every teacher module mirrors a student
-surface and reads the same live data; all authored content stored on the class
-doc. Catalogue: `docs/teacher-modules.md`.
-**Admin (super admin):** teacher ID + face-match verification; full CRUD over
+needs-attention) · classes/join codes (regenerable, 30-day expiry; join
+requests accepted/rejected) · **DepEd weighted gradebook** (WW/PT/QA × 4
+quarters, per-class weights + score items, transmutation table, computed-not-
+stored grades, CSV export, AI class insights with keyless fallback; the
+legacy 5-topic gradebook remains) · **Performance tab** (class matrix,
+drill-downs, struggling-concepts radar) · **Daily Starters** streak oversight
+· **Collections** (Grimoire/Codex oversight) · scavenger evidence review ·
+**Quiz Builder** (with curriculum seeding + live class results) · **Mission
+Configurator** · **Bulletin** (notices the class sees on their Assignments
+page) — every teacher module mirrors a student surface and reads the same
+live data; all authored content stored on the class doc. Catalogue:
+`docs/teacher-modules.md`.
+**School admin** (`/school`, multi-tenant — see `docs/SCHOOL_MULTITENANCY.md`):
+school-scoped console — Overview · Teachers (provision full teacher accounts,
+auto-approved with an auto-created class; approve/revoke) · Classes ·
+Students (school-wide) · Analytics (school-wide AI insights, keyless
+fallback) · School branding. Rules-gated on matching `schoolId`.
+**Admin (super admin):** schools CRUD (create a school + its admin account in
+one step); teacher ID + face-match verification; full CRUD over
 users, classes and schools; an append-only audit log; and a **Data & Backups**
 console — export (Timestamp-safe JSON), a **Version Machine** of restorable
 snapshots (`backups/{id}`), and import/rollback with a type-to-confirm guard.
@@ -132,7 +146,9 @@ rule to take effect live.
 `recordStarterRun`) · `curriculum.ts` + `learning.ts` (content + SM-2 + paths)
 · `cards.ts` (12 base cards, `combine()` rule-based compound engine) ·
 `forged.ts` (dynamic forged cards, `forgedFromMix`) · `ai.ts`/`useAI.ts`
-(5 AI capabilities, all wired) · `guide.ts` · `element-lore.ts` ·
+(8 AI capabilities, all wired, all with keyless fallbacks) · `grading.ts`
+(DepEd weighted model) · `schools.ts` (multi-tenancy) · `teacher.ts` ·
+`admin.ts` · `backup.ts` + `audit.ts` · `guide.ts` · `element-lore.ts` ·
 `periodic-table-data.ts` (118 elements + physical data).
 
 ## In scope — next (in priority order)

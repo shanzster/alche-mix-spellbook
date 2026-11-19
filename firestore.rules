@@ -179,10 +179,13 @@ service cloud.firestore {
     }
 
     // ── Audit log (append-only; written by privileged mutations) ──
-    // Readable only by the super admin. Any admin/school-admin may append.
+    // The super admin reads everything; a school admin reads only entries
+    // stamped with their own schoolId (their console queries
+    // where schoolId == theirs). Any admin/school-admin may append.
     // Never updated or deleted — tamper-evident.
     match /auditLog/{entryId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin()
+        || (isSchoolAdmin() && resource.data.schoolId == me().schoolId);
       allow create: if isAdmin() || isSchoolAdmin();
       allow update, delete: if false;
     }

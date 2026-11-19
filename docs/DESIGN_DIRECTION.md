@@ -8,7 +8,7 @@
 >
 > Origin: the owner's approved static study at
 > `public/design-implementation/index.html` ("OMG I LOVE IT") — the real app
-> is converging on that page's voice. Last updated: 2026-10-12.
+> is converging on that page's voice. Last updated: 2026-11-16.
 
 ---
 
@@ -224,12 +224,10 @@ generate on pure white (or near-black) and flood-cut; chain
 - **Auth is email/password only** — no third-party (Google) sign-in, to minimise
   login-error surface. Signup collects atomic name parts + optional school.
 - **Admin/educator consoles wear the `grimoire-display` shell, same family as the
-  student app** (set with the `/admin` rebuild, 2026-10-14). Pattern: a floating
-  `glass-strong` sidebar (logo + labeled nav with `orb-rune` section icons and an
-  active spine marker) over `bg-arcane` + `bg-aurora`; content in `glass` cards
-  with `SectionHead` (eyebrow + blackletter title) and `orb-rune` badges. The
-  super admin's accent is **wraith** (violet); teal/gold are secondary. Do NOT
-  fall back to flat pill-tab + slate-card layouts for management UIs.
+  student app** (set with the `/admin` rebuild, 2026-10-14). Do NOT fall back to
+  flat pill-tab + slate-card layouts for management UIs. *Superseded in detail
+  by §12 — the consoles have since split into two layout patterns (teacher icon
+  rail vs. school/admin labeled sidebar + full-bleed content).*
 - **`ArcaneField`** (`src/components/ArcaneField.tsx`, 2026-10-14) — the premium
   moving backdrop: large teal/violet/gold gradient orbs orbiting in slow circles
   behind the glass (pure-CSS `@keyframes arcane-spin`, token colours, frozen under
@@ -238,4 +236,239 @@ generate on pure white (or near-black) and flood-cut; chain
   opacity so content stays legible.
 - **Technical/internal logins are minimalistic and role-locked** (`TechLogin`):
   plain centred card, no grimoire art, one dedicated door per role — they are
-  tooling, not marketing surfaces.
+  tooling, not marketing surfaces. *Partially superseded (2026-10-28): only the
+  teacher door still uses `TechLogin`; admin and school-admin got styled,
+  on-theme doors of their own — see §12. The terminal/"control-plane" look was
+  tried for the admin door and REJECTED by the owner.*
+
+## 12 · Console design direction — teacher · school admin · super admin (current)
+
+Set across the 2026-10-28 console build-out (`c390c9f` → `99fb27f`); this is
+the direction to follow for ALL privileged-console UI work.
+
+**One family, three accents.** Every console wears `grimoire-display` over
+`bg-arcane` with the moving **`ArcaneField`** backdrop and `glass` cards.
+Each console has a signature accent token that drives its active-nav marker,
+orb-runes, and primary buttons — never invent new hexes:
+
+| Console | Route | Accent | Layout |
+|---|---|---|---|
+| Teacher | `/teacher` | `--color-emerald-elixir` (teal) | Student-shell mirror: slim floating `glass-strong` **icon rail** left (`RailChip` hover tooltips), content `max-w-6xl`. Mobile: top bar + 4-tab bottom bar + "More" bottom sheet. 10 sections. |
+| School admin | `/school` | `--color-amber-scry` (amber) | **REBUILT Apple-minimal (2026-11-11) — see §13.** Flat `w-60` hairline sidebar + `max-w-5xl` content on a plain `--color-mist` canvas. Mobile: edge-to-edge blurred top bar + 6-tab bottom bar. |
+| Super admin | `/admin` | `--color-wraith` (violet) | **REBUILT Apple-minimal (2026-11-11) — see §13.** Flat `w-60` hairline sidebar + `max-w-6xl` content; live red badge count on Verifications kept. Mobile: blurred top bar + scrollable section strip. 8 sections. |
+
+**Console conventions:**
+- Blackletter/display type (Cinzel) is for HEADINGS ONLY — names, labels,
+  scores, buttons, codes, table cells are `font-ui`/`font-sans` (the
+  "blackletter-on-data" bug was purged 2026-10-28; don't reintroduce it).
+- **Data management renders as TABLES, not card lists (owner rule 2026-11-11 —
+  `REQUIREMENTS.md` R1).** One row per record, one column per attribute,
+  actions in a trailing column; row details (e.g. ID review) expand as a
+  `colSpan` secondary row, never a separate card. Wide tables scroll inside
+  their own container. Cards stay for stats/summaries/settings panes only.
+  Big-data rule R2 (filter/paginate in the DATABASE, never
+  load-everything-then-filter) applies to every record list.
+- List tabs share a toolbar pattern (search input + filter select) with
+  `Pager` pagination. CRUD runs through modals (`UserEditModal`,
+  `SchoolEditModal`, …).
+- Both themes must hold on every console surface (token-driven; `ThemeToggle`
+  lives in each console's chrome).
+
+**Role-locked doors** (each checks the signed-in role and bounces mismatches):
+- `/admin/login` — `AdminLogin`, **"The Warden's Door"**: grimoire voice, gold
+  double-ruled plate, astrolabe-seal watermark, Cinzel title, show/hide master
+  key, caps-lock warning, "Unseal the console" button.
+- `/school/signin` — `SchoolLogin`: polished branded single-card **school
+  portal**, amber accent, logo seal, caps-lock warning. (Route is `signin`,
+  not `login`, to avoid colliding with the student `/school-login` id.)
+- `/teacher/login` — plain `TechLogin` (emerald button, "AlcheMix · internal"
+  eyebrow). The four doors cross-link in their footers.
+- The student/educator marketing doors (`/login`, `/educator`) remain the
+  split-panel `AuthLayout` grimoire doors — a different, richer pattern.
+
+**Custom 404** — "The Lost Transmutation" (`src/components/NotFound.tsx`,
+wired via `notFoundComponent` in `__root.tsx`): reuses hero art (ArcaneField,
+backdrop, crystals) with the astrolabe seal standing in as the zero. Frozen
+under reduced-motion. Never ship a bare router 404.
+
+## 13 · Console direction: RICH SHELL, DISCIPLINED DATA (owner-settled, 2026-11-11)
+
+This direction was reached iteratively in one day — learn from the arc:
+1. Owner asked for "clean and minimalistic as Apple" → a flat Apple-minimal
+   pass (reference pack saved in **`reference_ui/`** — still consult it for
+   data discipline: tables, spacing, one accent, quiet captions).
+2. Owner then flagged the flat result as **"templated and vibe coded… a bit
+   ugly"** and finally: **"look at the student side, it's so pretty — I want
+   it like that."**
+
+**The settled synthesis for consoles (first applied to `/school`):**
+- **Chrome = the student side's grimoire-glass voice.** `grimoire-display` +
+  `bg-arcane` + moving `ArcaneField`; a floating `glass-strong` rounded
+  sidebar; glass cards (`slate-sunken` mix + blur + soft deep shadow); Cinzel
+  page titles with a small tracking eyebrow; a gold hairline flourish; a soft
+  accent fill on the active nav row (spine markers are retired — see the
+  sidebar rule below; console subtitles are sans per addendum 2, the serif
+  flavour voice stays on student/marketing surfaces).
+- **Data = Apple discipline.** Record lists are TABLES (REQUIREMENTS R1),
+  numbers are neutral sans (`font-ui`, tabular), semantic colour only
+  (pass/fail/warning), grouped source-list nav (Manage / Insights /
+  Settings), quiet captions, no chip piles, DB-side filtering as the goal
+  (R2). Card titles may use the display voice; CELL DATA NEVER does.
+- **Tenant branding:** `--school-accent` from `schools.brandColor` (amber
+  fallback) drives active nav, buttons, seals, focus rings; the school's
+  logo/monogram seal + name head the sidebar; the content h1 is the ACTIVE
+  SECTION with the school name as its eyebrow.
+- Flat `--color-mist` canvases and borderless "clean" shells are REJECTED for
+  consoles — they read as templates. Richness lives in the chrome; restraint
+  lives in the data.
+- **Professional register (owner, 2026-11-11): the console must not read like
+  a student is using it.** All console COPY is administrator-grade: plain
+  institutional English in subtitles/hints ("Provision teacher accounts,
+  review credentials and manage access"), no playful or in-world phrasing
+  ("under your banner", "apprentices", "✦ AI" are out — "AI-generated" is
+  in). Product feature names (Grimoire, Codex, Alche-mix, aurum) may appear
+  but framed as USAGE METRICS ("element cards (Grimoire)", "aurum in
+  circulation"), never as game flavour. Glows stay subtle (seal glow ≤ ~16%
+  mix); the fantasy voice belongs to student/marketing surfaces only.
+
+The rules, in short (current — the settled synthesis above and the 2026-11-16
+addenda below are the authority):
+- **Accent used sparingly.** The role accent (amber) colors ONLY the active
+  nav row, primary buttons, and small highlights. Numbers are neutral;
+  semantic grade colors (pass green / fail red) remain — they're data.
+- **Sidebar = a branded macOS-style source list, never a flat "Menu" column
+  (refined 2026-11-11 — the owner flagged the first flat pass as "templated,
+  vibe-coded").** Anatomy, top to bottom: a quiet AlcheMix anchor line → the
+  TENANT'S identity (school logo, or a brand-colour monogram, + name +
+  "School portal" caption) → nav rows GROUPED under small captions (Manage /
+  Insights / Settings), active row = soft accent fill + accent icon +
+  semibold label → hairline-topped footer (avatar · email · theme · sign-out
+  icons in one row). No "Menu" label, no gradient avatars, no spine markers.
+- **The accent is the tenant's own `brandColor`** (`--school-accent` CSS var
+  set on the console root, amber fallback) — the console re-skins itself per
+  school; the admin sets it in the School tab. Table rows get a faint hover
+  fill. The content `h1` is the ACTIVE SECTION name (the school's name lives
+  in the sidebar — never title both).
+  Mobile bars are edge-to-edge with `backdrop-blur` + hairline.
+- Both themes still MUST hold (tokens only).
+- Grimoire stays on student/marketing surfaces; this precedent is for the
+  management consoles. Where §12 conflicts with §13 for a console the owner
+  has asked to clean up, §13 wins.
+
+Superseded (historical — the flat-Apple pass the owner rejected as
+"templated and vibe coded"; recorded here so it is not retried. Do NOT
+follow these):
+- ~~**Neutral canvas, flat cards.** Plain `--color-mist` page, `--color-card`
+  cards with a 1px `--color-border` hairline + a whisper of shadow
+  (`0 1px 2px rgba(0,0,0,0.05)`). NO `ArcaneField`, NO `glass`, NO gradients
+  or glows.~~ Overruled by the settled synthesis: console chrome is the
+  student side's grimoire-glass voice — `bg-arcane` + `ArcaneField`, a
+  floating `glass-strong` sidebar, glass cards.
+- ~~**One sans voice.** `font-ui` only — no Cinzel/`font-display`, no serif,
+  no uppercase-tracked eyebrows. Page title = one big bold sans `h1`
+  (~28px); card titles = 15px semibold; captions = xs gray.~~ Overruled:
+  Cinzel page titles with a small tracking eyebrow are IN for console
+  chrome; the surviving discipline lives in the data rules (cell data is
+  always `font-ui`, captions 11px sans, console subtitles sans — addendum 2).
+
+**§13 addendum — console dashboard anatomy (reviewer-feedback pass,
+2026-11-16, first applied to `/school` Overview):**
+- **Dashboard landing = greeting strip → ≤5 KPI tiles → attention banners →
+  2/3 main + 1/3 side rail.** KPI tile = tinted icon plate (14% accent mix)
+  left, big neutral number right. The side rail holds Quick access (icon
+  grid of shortcuts), a Notice board (latest class bulletins), and the
+  school code. Secondary stat floods live below the fold, never above the
+  KPIs.
+- **Status renders as pill chips, never bare words** — shared `SPill`
+  (good = emerald / warn = gold / bad = crimson / muted): 12% tinted bg +
+  28% hairline. "rejected" displays as "Revoked".
+- **Wide tables pin their trailing action column** (`STICKY_CELL`:
+  `position: sticky; right: 0`, near-opaque slate-sunken/mist mix + edge
+  shadow) so row actions never scroll off-screen.
+- **Every analytics surface leads with a visual**: `SDonut` (SVG donut,
+  headline figure in the centre, legend with counts + %) and `SSpark`
+  (tiny bar sparkline) are the console-approved chart primitives — token
+  colours only, no chart libraries.
+- **Empty states = icon + one-line explanation + ONE primary CTA** (accent
+  button that unblocks the state, e.g. "Copy school code", "Add a
+  teacher"), never a bare sentence.
+- Form fields in consoles get a visible label above the input; placeholders
+  are examples, not labels.
+
+**§13 addendum 2 — "The Administrator's Ledger" (2026-11-16, `/school`):
+ceremony in the chrome, clarity in the data.**
+- **Palette jobs, not decoration**: the tenant accent (`--school-accent`)
+  colors INTERACTIVE things only (buttons, links, active nav, focus);
+  **gold = earned/official** (the school/class `CodeChip`, badges, verified);
+  **crimson = needs you today** (alert banner spine, at-risk numbers).
+  Violet (`--color-wraith`) is committed as a DATA-VIZ colour only.
+- **Chart tokens** `--chart-1…5` (teal, gold, amber, violet, muted-parchment)
+  are set on the console root; every chart (SSpark, SDonut segments,
+  comparison bars) draws from these, never from the interactive accent.
+  Grade visuals keep semantic pass/fail colours (banded on `PASS`).
+- **One alert per page**: a single `AlertBanner` card (red/gold left spine,
+  one row per issue, single-line truncating text) sits ABOVE the KPIs and is
+  the only urgency surface — no scattered warning tiles.
+- **The Overview rail pattern repeats on every manage tab**: Teachers
+  (add-teacher form + school code), Classes (expired codes + ungraded
+  gradebooks), Students (export + at-risk list + directory note). The main
+  2/3 column is stats → toolbar → table; the rail is that entity's actions
+  and context.
+- **Raw platform counters live behind a `<details>` disclosure** ("Platform
+  usage") — they're reference, not a dashboard.
+- **Type floor**: the 10px tier is gone — captions are 11px; console
+  subtitles are sans (the serif accent voice stays on student/marketing
+  surfaces only).
+- Kit components in `/school` to reuse (extract when a second console needs
+  them): `StatTile`, `MiniStat`, `SPill`, `AlertBanner`, `EmptyState`,
+  `CodeChip`, `SSpark`, `SDonut`, `SBar`, `STICKY_CELL`, quick-access tile.
+
+### Addendum (2026-11-16, evening) — console de-slop precedent
+
+The school console's chrome is QUIET; richness lives in one content moment
+per screen (the engagement donut on Overview). Settled by this pass:
+
+- **Card titles are sans** (`font-ui text-[15px] font-semibold`). Cinzel
+  (`font-display`) appears only on the page h1, the mobile header title,
+  and identity marks (the school seal monogram). A display serif on every
+  card heading reads as themed slop, not craft.
+- **No decorative accents in chrome**: the seal has no glow, the sidebar
+  divider is a plain `--color-border` hairline (the gold gradient divider
+  is retired), captions/eyebrows are neutral `text-parchment/55` — the
+  accent is reserved for interaction (active nav, primary buttons, links).
+- **No tracked-uppercase chrome labels**: nav group labels and the
+  "Administration" caption are sentence case at normal tracking; the page
+  eyebrow keeps uppercase but at 0.14em and neutral color.
+- **No greeting headlines**: the Overview strip leads with the date; the
+  reader's name may appear in the supporting line only.
+- **Quick access is a quiet list**, not a grid of accent-tinted icon
+  tiles — shortcut rows with neutral 16px icons.
+- **One highlight hue per chart**: the engagement donut uses teal
+  (`--chart-1`) for the one segment that matters and neutral parchment
+  steps for the rest. Multi-hue segment rings are out.
+
+These rules apply to all three consoles; /teacher and /admin should adopt
+them wherever the same patterns appear.
+
+### Addendum (2026-11-16, late night) — the Administrator's Ledger shell
+
+The school console's shell is no longer a floating glass rail over the
+arcane wash — it is a LEDGER: a registrar's book.
+
+- **The spine**: a full-height, flush-left night-navy panel using the new
+  constant tokens `--ledger` (#121b2d), `--ledger-ink` (#e9eef7),
+  `--ledger-gold` (#e0b457). It does NOT flip with the theme — a book's
+  spine is the same in any light. Gold marks the open page (active nav),
+  the seal is a round gold-ringed mark, the right edge is a gold hairline.
+  Never use theme gold (`--gold`) on the spine; it goes illegible in light
+  mode.
+- **The pages**: calm paper canvas (`--mist`), no ArcaneField orbs behind
+  administrative records; bright `--card` record cards on top.
+- **The rule**: one gold double hairline under the page title — the page's
+  single ornament.
+- **The strip**: headline figures sit in ONE hairline-divided ledger row
+  (gap-px grid over the border color), not five floating tiles.
+
+Character lives in the spine, the rule, and one content moment; the
+records stay quiet. The teacher/admin consoles may adopt the ledger shell
+later; until then they keep their existing shells.

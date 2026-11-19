@@ -151,3 +151,34 @@ Identifier verdict: Gemini's per-item element list wins when live;
   built from curated element data; points = 6 − clues seen.
 - **Class analytics**: pure read-side fan-in over rostered profiles — the
   app computes matrices/radars in the client; nothing new is stored.
+
+## 9. DepEd weighted grading (`src/lib/grading.ts`, added 2026-10-28)
+
+The teacher gradebook implements the DepEd K-12 model (DepEd Order 8 s.2015):
+
+```
+per class:  grading config on classes/{id}.grading
+            components ww / pt / qa (Written Work, Performance Tasks,
+            Quarterly Assessment), weights default {40, 40, 20} (editable);
+            per quarter (Q1–Q4) per component: GradeItem{id, label,
+            total (highest possible), topic?}
+per student: raw marks on users/{uid}.weightedScores[classId][Qn][itemId]
+
+quarterly grade:
+  PS_component = Σ raw / Σ total × 100     // ENTERED items only —
+                                            // ungraded work never counts as 0
+  WS_component = PS × weight                // weights renormalized over the
+                                            // components that have items
+  initial      = Σ WS
+  quarterly    = transmute(initial)         // DepEd transmutation table,
+                                            // floor 60
+final grade    = average of available quarterly grades
+PASS = 75 · GRADE_FLOOR = 60
+```
+
+Grades are **computed on read, never stored** — editing a weight or an item's
+highest-possible retroactively recomputes everything. The legacy flat 5-topic
+`grades`/`mastery` map remains alongside. `aiClassInsights` (§3's pipeline,
+same keyless-fallback contract) consumes only the computed aggregates to name
+weak areas / at-risk students / recommendations for the teacher Gradebook and
+the school-admin Analytics tab.

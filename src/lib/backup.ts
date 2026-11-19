@@ -19,8 +19,19 @@
  */
 import { useEffect, useState } from "react";
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit as fbLimit,
-  onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp,
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit as fbLimit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { logAudit } from "./audit";
@@ -40,18 +51,43 @@ export interface BackupCollectionMeta {
 /** The collections the super admin can read — the backup surface. */
 export const BACKUP_COLLECTIONS: BackupCollectionMeta[] = [
   { name: "schools", label: "Schools", restorable: true },
-  { name: "users", label: "Users (profiles)", restorable: true, note: "deleted profiles can't be recreated from the client" },
-  { name: "classes", label: "Classes", restorable: true, note: "deleted classes can't be recreated from the client" },
-  { name: "verifications", label: "Verifications", restorable: true, note: "image-heavy — grows the backup" },
-  { name: "auditLog", label: "Audit log", restorable: false, note: "append-only — backup only, never restored" },
+  {
+    name: "users",
+    label: "Users (profiles)",
+    restorable: true,
+    note: "deleted profiles can't be recreated from the client",
+  },
+  {
+    name: "classes",
+    label: "Classes",
+    restorable: true,
+    note: "deleted classes can't be recreated from the client",
+  },
+  {
+    name: "verifications",
+    label: "Verifications",
+    restorable: true,
+    note: "image-heavy — grows the backup",
+  },
+  {
+    name: "auditLog",
+    label: "Audit log",
+    restorable: false,
+    note: "append-only — backup only, never restored",
+  },
 ];
 
 /** Default export selection — the core identity/tenancy data, no heavy images. */
 export const DEFAULT_BACKUP = ["schools", "users", "classes"];
 /** Collections a restore is allowed to write back. */
-export const RESTORABLE_COLLECTIONS = BACKUP_COLLECTIONS.filter((c) => c.restorable).map((c) => c.name);
+export const RESTORABLE_COLLECTIONS = BACKUP_COLLECTIONS.filter((c) => c.restorable).map(
+  (c) => c.name,
+);
 
-export interface BackupDoc { id: string; data: Record<string, unknown>; }
+export interface BackupDoc {
+  id: string;
+  data: Record<string, unknown>;
+}
 export interface BackupPayload {
   version: number;
   app: "alchemix";
@@ -70,7 +106,8 @@ function encode(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(encode);
   if (v && typeof v === "object") {
     const o: Record<string, unknown> = {};
-    for (const k of Object.keys(v as Record<string, unknown>)) o[k] = encode((v as Record<string, unknown>)[k]);
+    for (const k of Object.keys(v as Record<string, unknown>))
+      o[k] = encode((v as Record<string, unknown>)[k]);
     return o;
   }
   return v;
@@ -97,7 +134,12 @@ export function serializeBackup(p: BackupPayload): string {
 
 export function parseBackup(text: string): BackupPayload {
   const raw = JSON.parse(text) as Partial<BackupPayload>;
-  if (!raw || raw.app !== "alchemix" || typeof raw.collections !== "object" || raw.collections == null) {
+  if (
+    !raw ||
+    raw.app !== "alchemix" ||
+    typeof raw.collections !== "object" ||
+    raw.collections == null
+  ) {
     throw new Error("That doesn't look like an AlcheMix backup file.");
   }
   return raw as BackupPayload;
@@ -109,11 +151,23 @@ async function readDocs(name: string): Promise<BackupDoc[]> {
   return snap.docs.map((d) => ({ id: d.id, data: encode(d.data()) as Record<string, unknown> }));
 }
 
-/** Read the chosen collections into a backup payload (Timestamps encoded). */
-export async function exportDatabase(names: string[]): Promise<BackupPayload> {
+/** Read the chosen collections into a backup payload (Timestamps encoded).
+ *  `onProgress` fires with each collection name as it starts reading. */
+export async function exportDatabase(
+  names: string[],
+  onProgress?: (collectionName: string) => void,
+): Promise<BackupPayload> {
   const collections: Record<string, BackupDoc[]> = {};
-  for (const name of names) collections[name] = await readDocs(name);
-  return { version: BACKUP_VERSION, app: "alchemix", createdAt: new Date().toISOString(), collections };
+  for (const name of names) {
+    onProgress?.(name);
+    collections[name] = await readDocs(name);
+  }
+  return {
+    version: BACKUP_VERSION,
+    app: "alchemix",
+    createdAt: new Date().toISOString(),
+    collections,
+  };
 }
 
 export function countDocs(p: BackupPayload): number {
@@ -162,7 +216,11 @@ export async function createSnapshot(note: string, payload: BackupPayload): Prom
     hasPayload,
     ...(hasPayload ? { payload: text } : {}),
   });
-  await logAudit("backup.snapshot", { type: "item", id: ref.id, label: note.trim() || "snapshot" }, { totalDocs: countDocs(payload), sizeBytes });
+  await logAudit(
+    "backup.snapshot",
+    { type: "item", id: ref.id, label: note.trim() || "snapshot" },
+    { totalDocs: countDocs(payload), sizeBytes },
+  );
 }
 
 export function useSnapshots() {
@@ -170,22 +228,31 @@ export function useSnapshots() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const q = query(collection(db, "backups"), orderBy("createdAt", "desc"), fbLimit(50));
-    return onSnapshot(q, (snap) => {
-      setSnapshots(snap.docs.map((d) => {
-        const x = d.data() as Record<string, unknown>;
-        return {
-          id: d.id,
-          createdAt: (x.createdAt as SnapshotMeta["createdAt"]) ?? null,
-          createdByEmail: (x.createdByEmail as string | null) ?? null,
-          note: (x.note as string) ?? "",
-          counts: (x.counts as Record<string, number>) ?? {},
-          totalDocs: (x.totalDocs as number) ?? 0,
-          sizeBytes: (x.sizeBytes as number) ?? 0,
-          hasPayload: !!x.hasPayload,
-        };
-      }));
-      setLoading(false);
-    }, (err) => { console.error("useSnapshots:", err); setLoading(false); });
+    return onSnapshot(
+      q,
+      (snap) => {
+        setSnapshots(
+          snap.docs.map((d) => {
+            const x = d.data() as Record<string, unknown>;
+            return {
+              id: d.id,
+              createdAt: (x.createdAt as SnapshotMeta["createdAt"]) ?? null,
+              createdByEmail: (x.createdByEmail as string | null) ?? null,
+              note: (x.note as string) ?? "",
+              counts: (x.counts as Record<string, number>) ?? {},
+              totalDocs: (x.totalDocs as number) ?? 0,
+              sizeBytes: (x.sizeBytes as number) ?? 0,
+              hasPayload: !!x.hasPayload,
+            };
+          }),
+        );
+        setLoading(false);
+      },
+      (err) => {
+        console.error("useSnapshots:", err);
+        setLoading(false);
+      },
+    );
   }, []);
   return { snapshots, loading };
 }
@@ -193,7 +260,10 @@ export function useSnapshots() {
 export async function getSnapshotPayload(id: string): Promise<BackupPayload> {
   const snap = await getDoc(doc(db, "backups", id));
   const text = snap.data()?.payload as string | undefined;
-  if (!text) throw new Error("This snapshot was too large to keep a restorable copy. Use a downloaded backup file instead.");
+  if (!text)
+    throw new Error(
+      "This snapshot was too large to keep a restorable copy. Use a downloaded backup file instead.",
+    );
   return parseBackup(text);
 }
 
@@ -216,22 +286,33 @@ export interface RestoreReport {
  * so partial docs don't clobber server-written fields. Only restorable
  * collections are touched; everything else in the payload is ignored.
  */
-export async function restoreBackup(payload: BackupPayload, merge = true): Promise<RestoreReport> {
+export async function restoreBackup(
+  payload: BackupPayload,
+  merge = true,
+  onProgress?: (collectionName: string) => void,
+): Promise<RestoreReport> {
   const report: RestoreReport = { restored: 0, skipped: 0, byCollection: {} };
   for (const name of Object.keys(payload.collections)) {
     if (!RESTORABLE_COLLECTIONS.includes(name)) continue;
+    onProgress?.(name);
     const docs = payload.collections[name] ?? [];
     const cc = (report.byCollection[name] = { restored: 0, skipped: 0 });
     for (const d of docs) {
       try {
         await setDoc(doc(db, name, d.id), decode(d.data) as Record<string, unknown>, { merge });
-        cc.restored++; report.restored++;
+        cc.restored++;
+        report.restored++;
       } catch (e) {
-        cc.skipped++; report.skipped++;
+        cc.skipped++;
+        report.skipped++;
         if (!report.firstError) report.firstError = e instanceof Error ? e.message : String(e);
       }
     }
   }
-  await logAudit("backup.restore", { type: "item", id: "restore" }, { restored: report.restored, skipped: report.skipped });
+  await logAudit(
+    "backup.restore",
+    { type: "item", id: "restore" },
+    { restored: report.restored, skipped: report.skipped },
+  );
   return report;
 }
