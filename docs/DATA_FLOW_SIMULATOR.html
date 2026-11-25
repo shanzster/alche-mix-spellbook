@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlcheMix Data Flow Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Cinzel:wght@600&display=swap">
+<style>
+html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+/* Layout: a registrar's bench. Stage on top (actors → stores, arrows drawn live),
+   step card + document inspector beneath, analysis tabs at the foot. */
+:root {
+  --bg: #f3f4f7;
+  --paper: #ffffff;
+  --paper-2: #eaecf2;
+  --ink: #15192b;
+  --ink-2: #4a5068;
+  --ink-3: #7c829a;
+  --line: #d6d9e3;
+  --navy: #1b2340;
+  --navy-ink: #e9ecf6;
+  --gold: #b8892b;
+  --gold-soft: rgba(184,137,43,.14);
+  --teal: #1f8a7e;
+  --teal-soft: rgba(31,138,126,.14);
+  --ok: #2f8f5b;
+  --ok-soft: rgba(47,143,91,.14);
+  --deny: #c0443f;
+  --deny-soft: rgba(192,68,63,.14);
+  --warn: #b7791f;
+  --warn-soft: rgba(183,121,31,.16);
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-display: "Cinzel", "Times New Roman", serif;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0;
+    --ink-3: #7f87a3; --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a;
+    --gold-soft: rgba(216,171,74,.16); --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16);
+    --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16); --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16);
+    --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0;
+  --ink-3: #7f87a3; --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a;
+  --gold-soft: rgba(216,171,74,.16); --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16);
+  --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16); --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16);
+  --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+  padding-block: 0 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: 12.5px; }
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+/* Header */
+.hdr { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding-block: 22px 6px; border-bottom: 1px solid var(--line); }
+.hdr h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: .02em; }
+.hdr .sub { color: var(--ink-2); max-width: 64ch; margin-top: 4px; }
+.hdr .meta { color: var(--ink-3); font-size: 12px; text-align: right; }
+.hdr .meta code { font-size: 11.5px; }
+
+/* Timeline */
+.timeline { display: flex; gap: 6px; overflow-x: auto; padding-block: 4px 8px; scrollbar-width: thin; }
+.tl-phase { display: flex; flex-direction: column; gap: 6px; min-width: max-content; padding: 6px 8px; border-radius: var(--r); background: var(--paper-2); }
+.tl-phase .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.tl-dots { display: flex; gap: 4px; }
+.tl-dot { width: 26px; height: 22px; border-radius: 4px; border: 1px solid var(--line); background: var(--paper); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.tl-dot.done { background: var(--gold-soft); border-color: var(--gold); color: var(--ink); }
+.tl-dot.cur { background: var(--gold); border-color: var(--gold); color: #fff; font-weight: 600; }
+
+/* Stage */
+.stage { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 56px; }
+.row-lbl { position: absolute; left: 16px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.actors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.actor { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--paper-2); transition: box-shadow .25s, border-color .25s; min-width: 0; }
+.actor .who { font-weight: 600; }
+.actor .ent { font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); }
+.actor .route { font-size: 12px; color: var(--ink-2); margin-top: 4px; font-family: var(--font-mono); word-break: break-all; }
+.actor.active { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); background: var(--paper); }
+.stores { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+.store { border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 6px; background: var(--paper); min-width: 0; text-align: center; transition: box-shadow .25s, border-color .25s, background .25s; }
+.store .did { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+.store .nm { font-size: 12px; font-weight: 600; word-break: break-word; line-height: 1.25; }
+.store .cnt { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-top: 3px; }
+.store.w { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 3px var(--gold-soft); }
+.store.r { border-color: var(--teal); background: var(--teal-soft); box-shadow: 0 0 0 3px var(--teal-soft); }
+.store.rw { border-color: var(--gold); background: linear-gradient(135deg, var(--gold-soft), var(--teal-soft)); box-shadow: 0 0 0 3px var(--gold-soft); }
+.store.chg { animation: pop .5s ease-out; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.arrows path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.arrows path.w { stroke: var(--gold); }
+.arrows path.r { stroke: var(--teal); stroke-dasharray: 5 5; }
+.arrows path.anim { stroke-dasharray: 8 6; animation: flow 1.2s linear infinite; }
+.arrows path.r.anim { stroke-dasharray: 5 7; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.arrows .tip { stroke: none; }
+.arrows .tip.w { fill: var(--gold); }
+.arrows .tip.r { fill: var(--teal); }
+.legend { position: absolute; right: 14px; top: 12px; display: flex; gap: 12px; font-size: 11px; color: var(--ink-2); }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 0; border-top: 2px solid; margin-right: 5px; vertical-align: middle; }
+.legend .lw::before { border-color: var(--gold); }
+.legend .lr::before { border-color: var(--teal); border-top-style: dashed; }
+
+/* Controls */
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.btn { border: 1px solid var(--line); background: var(--paper); border-radius: var(--r); padding: 7px 12px; font-weight: 500; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.ctl .pos { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.ctl .hint { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+
+/* Two-column: step card + inspector */
+.cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--paper-2); }
+.chip.phase { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.chip.actor { border-color: var(--gold); color: var(--ink); background: var(--gold-soft); }
+.chip.allow { background: var(--ok-soft); color: var(--ok); border-color: transparent; font-weight: 600; }
+.chip.deny { background: var(--deny-soft); color: var(--deny); border-color: transparent; font-weight: 600; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; font-weight: 600; }
+.step-title { font-size: 20px; font-weight: 600; margin-top: 10px; }
+.step-body { color: var(--ink-2); margin-top: 6px; max-width: 66ch; }
+.kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; margin-top: 14px; font-size: 13px; }
+.kv dt { color: var(--ink-3); }
+.kv dd { margin: 0; min-width: 0; word-break: break-word; }
+.rule { margin-top: 14px; border-left: 3px solid var(--line); padding: 8px 12px; background: var(--paper-2); border-radius: 0 var(--r) var(--r) 0; }
+.rule.allow { border-left-color: var(--ok); }
+.rule.deny { border-left-color: var(--deny); }
+.rule .rl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.rule code { display: block; white-space: pre-wrap; margin-top: 6px; color: var(--ink); font-size: 12px; }
+.rule .why { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
+.h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-top: 16px; }
+.flows { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.flows li { display: flex; gap: 8px; align-items: baseline; }
+.flows .op { font-family: var(--font-mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; min-width: 44px; text-align: center; }
+.flows .op.w { background: var(--gold-soft); color: var(--gold); }
+.flows .op.r { background: var(--teal-soft); color: var(--teal); }
+.flows .op.d { background: var(--deny-soft); color: var(--deny); }
+.verify { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.verify li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.verify input { margin-top: 3px; accent-color: var(--gold); }
+.verify label { color: var(--ink-2); }
+.verify input:checked + label { color: var(--ink-3); text-decoration: line-through; }
+.note { margin-top: 12px; padding: 8px 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--ink); font-size: 13px; border: 1px solid transparent; }
+.note b { color: var(--warn); }
+.gradebox { margin-top: 10px; overflow-x: auto; }
+.gradebox table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; font-variant-numeric: tabular-nums; }
+.gradebox th, .gradebox td { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: right; white-space: nowrap; }
+.gradebox th:first-child, .gradebox td:first-child { text-align: left; }
+.gradebox th { color: var(--ink-3); font-weight: 500; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.pass { color: var(--ok); font-weight: 600; } .fail { color: var(--deny); font-weight: 600; }
+
+/* Inspector */
+.insp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.tab { border: 1px solid var(--line); background: var(--paper-2); border-radius: var(--r); padding: 4px 9px; font-size: 12px; font-family: var(--font-mono); color: var(--ink-2); position: relative; }
+.tab.cur { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.tab.touched::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); border: 1px solid var(--paper); }
+.docs { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow: auto; padding-right: 2px; }
+.doc { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.doc.changed { border-color: var(--gold); }
+.doc.new { border-color: var(--ok); }
+.doc.gone { border-color: var(--deny); opacity: .7; }
+.doc-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--paper-2); font-family: var(--font-mono); font-size: 12px; }
+.doc-h .path { word-break: break-all; }
+.doc-h .st { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.doc.changed .doc-h .st { color: var(--gold); } .doc.new .doc-h .st { color: var(--ok); } .doc.gone .doc-h .st { color: var(--deny); }
+.doc pre { margin: 0; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.45; overflow-x: auto; white-space: pre; }
+.doc pre .k { color: var(--ink-2); } .doc pre .s { color: var(--teal); } .doc pre .n { color: var(--gold); } .doc pre .b { color: var(--deny); }
+.doc pre .hl { background: var(--gold-soft); display: inline-block; width: 100%; }
+.empty { color: var(--ink-3); font-size: 13px; padding: 12px 4px; }
+
+/* Analysis tabs */
+.an-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.an-tab { border: none; background: none; padding: 10px 12px; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+.an-tab.cur { color: var(--ink); border-bottom-color: var(--gold); }
+.an-panel { padding-top: 14px; }
+.probes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; align-items: start; }
+.probe-list { display: flex; flex-direction: column; gap: 4px; }
+.probe { text-align: left; border: 1px solid var(--line); background: var(--paper); border-radius: var(--r); padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.probe.cur { border-color: var(--gold); background: var(--gold-soft); }
+.probe .t { font-size: 13px; } .probe .a { font-size: 11.5px; color: var(--ink-3); }
+.trace { display: flex; flex-direction: column; gap: 6px; }
+.trace .tr { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: var(--r); background: var(--paper-2); font-size: 13px; }
+.trace .tr code { font-size: 12px; }
+.trace .tr .v { font-family: var(--font-mono); font-size: 11.5px; }
+.trace .tr .v.t { color: var(--ok); } .trace .tr .v.f { color: var(--deny); } .trace .tr .v.na { color: var(--ink-3); }
+.matrix { overflow-x: auto; }
+.matrix table { border-collapse: collapse; font-size: 12.5px; }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; white-space: nowrap; }
+.matrix th { background: var(--paper-2); font-weight: 500; }
+.matrix th.row { text-align: left; font-family: var(--font-mono); font-size: 12px; }
+.matrix td.rw { background: var(--gold-soft); } .matrix td.r { background: var(--teal-soft); } .matrix td.none { color: var(--ink-3); }
+.matrix td.flag { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.matrix small { display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 400; }
+.findings { display: flex; flex-direction: column; gap: 10px; }
+.finding { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.finding .sev { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; padding: 2px 7px; border-radius: 4px; align-self: start; margin-top: 2px; }
+.sev.gap { background: var(--deny-soft); color: var(--deny); } .sev.watch { background: var(--warn-soft); color: var(--warn); } .sev.ok { background: var(--ok-soft); color: var(--ok); }
+.finding h3 { font-size: 14px; font-weight: 600; }
+.finding p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; max-width: 80ch; }
+.finding p code { font-size: 12px; }
+.foot { color: var(--ink-3); font-size: 12px; margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .cols, .probes { grid-template-columns: 1fr; }
+  .stores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stage { gap: 40px; }
+}
+@media (max-width: 560px) {
+  .actors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .legend { display: none; }
+  .hdr .meta { text-align: left; }
+  .kv { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrows path.anim { animation: none; }
+  .store.chg { animation: none; }
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>AlcheMix Data Flow Simulator</h1>
+      <p class="sub">Step through one class's lifecycle and watch each role's action land in Firestore, with the security rule that admits or refuses it. Super admin → school admin → teacher → students → grades → export.</p>
+    </div>
+    <div class="meta">
+      Modelled on <code>src/lib/*.ts</code> + <code>firestore.rules</code> as of 2026-11-25<br>
+      Store ids D1–D16 follow <code>docs/DATA_INVENTORY.md</code>
+    </div>
+  </header>
+
+  <nav class="timeline" id="timeline" aria-label="Lifecycle phases"></nav>
+
+  <section class="stage" id="stage" aria-label="Actors and data stores">
+    <svg class="arrows" id="arrows" aria-hidden="true"></svg>
+    <div class="legend"><span class="lw">write</span><span class="lr">read</span></div>
+    <div><span class="row-lbl" style="top:14px">Actors (external entities)</span>
+      <div class="actors" id="actors"></div>
+    </div>
+    <div><span class="row-lbl" style="margin-top:-30px">Firestore stores</span>
+      <div class="stores" id="stores"></div>
+    </div>
+  </section>
+
+  <div class="ctl">
+    <button class="btn" id="prev" aria-label="Previous step">← Back</button>
+    <button class="btn primary" id="next" aria-label="Next step">Next step →</button>
+    <button class="btn" id="play" aria-pressed="false">▶ Play</button>
+    <button class="btn" id="reset">Reset</button>
+    <span class="pos" id="pos"></span>
+    <span class="hint">Keyboard: ← → to step, space to play</span>
+  </div>
+
+  <div class="cols">
+    <article class="card" id="stepcard" aria-live="polite"></article>
+    <aside class="card" id="inspector">
+      <div class="insp-head">
+        <strong>Document inspector</strong>
+        <span class="mono" id="insp-when" style="color:var(--ink-3)"></span>
+      </div>
+      <div class="tabs" id="insp-tabs" role="tablist"></div>
+      <div class="docs" id="insp-docs"></div>
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="an-tabs" role="tablist">
+      <button class="an-tab cur" data-panel="probes" role="tab" aria-selected="true">Boundary probes</button>
+      <button class="an-tab" data-panel="matrix" role="tab" aria-selected="false">Access matrix</button>
+      <button class="an-tab" data-panel="findings" role="tab" aria-selected="false">Findings</button>
+    </div>
+    <div class="an-panel" id="panel-probes">
+      <p class="step-body" style="margin-top:0">What happens when a role tries to cross its line. Each probe is evaluated against the rule clauses exactly as written in <code>firestore.rules</code>; pick one to see the trace.</p>
+      <div class="probes" style="margin-top:12px">
+        <div class="probe-list" id="probe-list"></div>
+        <div id="probe-trace"></div>
+      </div>
+    </div>
+    <div class="an-panel" id="panel-matrix" hidden>
+      <p class="step-body" style="margin-top:0">Who can read and write each store, per the rules. "W" lists the keys or conditions when the write is partial.</p>
+      <div class="matrix" style="margin-top:12px" id="matrix"></div>
+    </div>
+    <div class="an-panel" id="panel-findings" hidden>
+      <p class="step-body" style="margin-top:0">What the walk-through surfaces. Items marked GAP are behaviours worth a code change before students use the app; WATCH items are by design but easy to misread during a demo.</p>
+      <div class="findings" style="margin-top:12px" id="findings"></div>
+    </div>
+  </section>
+  <p class="foot">Simulation data (names, codes, scores) is illustrative. Document shapes, function names, write paths and rule clauses mirror the code; grades are computed with the same DepEd transmutation as <code>src/lib/grading.ts</code>.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ───────────────────────── reference data ─────────────────────────
+  const ACTORS = [
+    { id: 'super',   who: 'Super admin',  ent: 'E2b', route: '/admin',   mail: 'superadmin@gmail.com' },
+    { id: 'school',  who: 'School admin', ent: 'E2c', route: '/school',  mail: 'schooladmin@gmail.com' },
+    { id: 'teacher', who: 'Teacher',      ent: 'E2',  route: '/teacher', mail: 'teacher@gmail.com' },
+    { id: 'student', who: 'Students',     ent: 'E1',  route: '/app · /assignments', mail: 'Ana Reyes · Ben Cruz' },
+  ];
+  const STORES = [
+    { id: 'D1',  nm: 'Firebase Auth',      col: 'Auth' },
+    { id: 'D11', nm: 'schools',            col: 'schools' },
+    { id: 'D12', nm: 'schoolAdminInvites', col: 'schoolAdminInvites' },
+    { id: 'D16', nm: 'teacherInvites',     col: 'teacherInvites' },
+    { id: 'D2',  nm: 'users',              col: 'users' },
+    { id: 'D4',  nm: 'classes',            col: 'classes' },
+    { id: 'D13', nm: 'classes/·/requests', col: 'requests' },
+    { id: 'D5',  nm: 'classes/·/roster',   col: 'roster' },
+    { id: 'D14', nm: 'auditLog',           col: 'auditLog' },
+    { id: 'D15', nm: 'backups',            col: 'backups' },
+  ];
+  const SCH = 'sch_k3F9vQ2m', CODE = 'DMNDQ7', SCODE = 'LSBTST';
+  const SA = 'uid_superadmin', ADM = 'uid_schooladmin', TCH = 'uid_teacher', ANA = 'uid_ana', BEN = 'uid_ben';
+  const QUIZ = 'quiz-mb3k2-x7q1z', MISSION = 'mission-mb3k5-p09aa', ANN = 'ann-mb3k7-rr4m2';
+  const ts = (day, hm) => `2026-11-${String(24 + day).padStart(2, '0')} ${hm} UTC`;
+  const EXP = '2026-12-25 09:05 UTC';
+
+  // store ids by path
+  function storeOf(path) {
+    const s = path.split('/');
+    if (s[0] === 'Auth') return 'D1';
+    if (s[0] === 'users') return 'D2';
+    if (s[0] === 'classes') return s[2] === 'roster' ? 'D5' : s[2] === 'requests' ? 'D13' : 'D4';
+    return { schools: 'D11', schoolAdminInvites: 'D12', teacherInvites: 'D16', auditLog: 'D14', backups: 'D15' }[s[0]] || '?';
+  }
+
+  // DepEd engine — same formulas as src/lib/grading.ts
+  function transmute(initial) {
+    if (initial >= 100) return 100;
+    if (initial >= 60) return Math.min(100, 75 + Math.floor((initial - 60) / 1.6));
+    return Math.max(60, 60 + Math.floor(initial / 4));
+  }
+  function computeQuarter(config, q, scores) {
+    const comps = [['ww', 'Written Work'], ['pt', 'Performance Tasks'], ['qa', 'Quarterly Assessment']].map(([k, label]) => {
+      let raw = 0, highest = 0, n = 0;
+      for (const it of config.items[q][k]) { const v = scores[it.id]; if (typeof v === 'number') { raw += v; highest += it.total; n++; } }
+      const ps = n && highest ? (raw / highest) * 100 : null;
+      return { k, label, raw, highest, ps, weight: config.weights[k], ws: null };
+    });
+    const defined = comps.filter(c => c.ps !== null);
+    if (!defined.length) return { comps, initial: null, grade: null };
+    const wsum = defined.reduce((s, c) => s + c.weight, 0) || 1;
+    let initial = 0;
+    for (const c of comps) if (c.ps !== null) { c.ws = c.ps * c.weight / wsum; initial += c.ws; }
+    return { comps, initial, grade: transmute(initial) };
+  }
+
+  // ───────────────────────── the scripted lifecycle ─────────────────────────
+  // Each step mutates `db` (path → doc). `flows` draw the arrows; `rule` quotes firestore.rules.
+  const STEPS = [
+    {
+      phase: 'A0 · Provision', actor: 'super', title: 'Super admin bootstraps their own account',
+      body: 'The first sign-up with an allow-listed email creates the only platform-owner profile. Nothing else exists yet.',
+      fn: 'signUpWithEmail() → ensureUserProfile()', file: 'src/lib/auth.ts', route: '/signup, then /admin',
+      flows: [['D1', 'w'], ['D2', 'w']],
+      rule: { v: 'allow', path: 'users/{userId} · create', code: "allow create: if request.auth.uid == userId\n  && (request.resource.data.role != 'admin' || isAdmin())", why: "isAdmin(): request.auth.token.email in ['ramalusubov@gmail.com', 'superadmin@gmail.com'] (mirrors ADMIN_EMAILS in src/lib/admin.ts)." },
+      verify: ['Sign in at /admin/login as superadmin@gmail.com and land on /admin.', 'Firestore console: users/{uid}.role is "admin"; no schoolId.'],
+      apply(db) {
+        db[`Auth/superadmin@gmail.com`] = { uid: SA, email: 'superadmin@gmail.com', provider: 'password' };
+        db[`users/${SA}`] = { uid: SA, email: 'superadmin@gmail.com', displayName: null, photoURL: null, role: 'admin', grades: {}, mastery: {}, practice: {}, createdAt: ts(1, '08:00'), lastLoginAt: ts(1, '08:00') };
+      }
+    },
+    {
+      phase: 'A0 · Provision', actor: 'super', title: 'Creates the school and its admin in one step',
+      body: 'New school → a schools doc with a generated 6-char SCHOOL code, a designation doc for the admin\'s email, and the admin\'s real Auth account minted on a throwaway secondary Firebase app so the super admin\'s session is untouched. Two audit entries.',
+      fn: 'createSchoolWithAdmin() → createSchool() · createSchoolAdminAccount() · logAudit()', file: 'src/lib/schools.ts', route: '/admin → Schools → New school',
+      flows: [['D11', 'w'], ['D14', 'w'], ['D12', 'w'], ['D1', 'w'], ['D2', 'w']],
+      rule: { v: 'allow', path: 'schools · create, then users/{adminUid} · create (as the NEW user)', code: "schools:            allow create, delete: if isAdmin();\nschoolAdminInvites: allow create, update, delete: if isAdmin();\nusers (as new uid): allow create: if request.auth.uid == userId\n  && (request.resource.data.role != 'school_admin' || hasSchoolAdminInvite())", why: 'hasSchoolAdminInvite() = exists(schoolAdminInvites/{request.auth.token.email}). The invite is written FIRST, as the super admin, so the secondary-app profile write passes.' },
+      verify: ['/admin → Schools shows "Lyceum of Subic Bay" with code LSBTST.', 'Firestore: schoolAdminInvites/schooladmin@gmail.com → {schoolId}.', 'Audit log tab lists school.create then schoolAdmin.create.', 'Your super-admin session is still signed in after the create.'],
+      apply(db) {
+        db[`schools/${SCH}`] = { name: 'Lyceum of Subic Bay', code: SCODE, logoUrl: null, brandColor: null, adminEmails: ['schooladmin@gmail.com'], createdBy: SA, active: true, createdAt: ts(1, '08:12') };
+        db[`auditLog/al01`] = { at: ts(1, '08:12'), actorUid: SA, actorEmail: 'superadmin@gmail.com', schoolId: null, action: 'school.create', targetType: 'school', targetId: SCH, targetLabel: 'Lyceum of Subic Bay', details: { code: SCODE } };
+        db[`schoolAdminInvites/schooladmin@gmail.com`] = { email: 'schooladmin@gmail.com', schoolId: SCH, createdAt: ts(1, '08:12') };
+        db[`Auth/schooladmin@gmail.com`] = { uid: ADM, email: 'schooladmin@gmail.com', provider: 'password', createdVia: 'secondary app admin-create-*' };
+        db[`users/${ADM}`] = { uid: ADM, email: 'schooladmin@gmail.com', displayName: 'Rosa Villanueva', firstName: 'Rosa Villanueva', photoURL: null, role: 'school_admin', schoolId: SCH, grades: {}, mastery: {}, practice: {}, createdAt: ts(1, '08:12'), lastLoginAt: ts(1, '08:12') };
+        db[`auditLog/al02`] = { at: ts(1, '08:12'), actorUid: SA, actorEmail: 'superadmin@gmail.com', schoolId: null, action: 'schoolAdmin.create', targetType: 'user', targetId: ADM, targetLabel: 'schooladmin@gmail.com', details: { schoolId: SCH } };
+      }
+    },
+    {
+      phase: 'A · Onboard', actor: 'school', title: 'School admin signs in to the school console',
+      body: 'A returning sign-in only refreshes lastLoginAt. The console then reads the school doc and, scoped by schoolId, its teachers and classes (none yet).',
+      fn: 'signInWithEmail() → ensureUserProfile() · useSchoolTeachers() · useSchoolClasses()', file: 'src/lib/auth.ts · src/lib/schools.ts', route: '/school/signin → /school',
+      flows: [['D1', 'r'], ['D2', 'w'], ['D11', 'r']],
+      rule: { v: 'allow', path: 'users/{self} · update', code: "|| (request.auth.uid == userId\n    && !changedKeys().hasAny(['grades','mastery','weightedScores','role','status']))", why: 'Owner self-update: lastLoginAt is not a protected key. The schools read is `allow read: if signedIn()`.' },
+      verify: ['/school/signin accepts schooladmin@gmail.com and refuses the teacher account (role-locked door).', 'Overview shows the school code card with LSBTST and the first-run "Set up" checklist (0 students).'],
+      apply(db) { db[`users/${ADM}`].lastLoginAt = ts(1, '09:00'); }
+    },
+    {
+      phase: 'A · Onboard', actor: 'school', title: 'Provisions a teacher — account, profile and a class, in one action',
+      body: 'Add teacher writes the teacherInvites designation and appends the email to schools.teacherEmails, then (on a secondary app, AS the new teacher) creates the Auth user, an approved teacher profile stamped with schoolId + schoolCode, and auto-creates a class so a shareable CLASS code exists on day one.',
+      fn: 'createTeacherAccount() → createTeacherInvite() · logAudit("teacher.create")', file: 'src/lib/schools.ts', route: '/school → Teachers → Add teacher',
+      flows: [['D16', 'w'], ['D11', 'w'], ['D1', 'w'], ['D2', 'w'], ['D4', 'w'], ['D14', 'w']],
+      rule: { v: 'allow', path: 'teacherInvites · create → schools · update → users · create → classes · create', code: "teacherInvites: allow create, update: if isAdmin()\n  || (isSchoolAdmin() && request.resource.data.schoolId == me().schoolId);\nschools: ... affectedKeys().hasOnly(['name','logoUrl','brandColor','code','teacherEmails'])\nusers (as teacher): (request.resource.data.role != 'teacher' || hasTeacherInvite())\nclasses (as teacher): allow create: if signedIn() && request.resource.data.teacherId == request.auth.uid", why: 'Four different principals and clauses in one user action. The class is written by the TEACHER\'s secondary session, which is why teacherId == request.auth.uid holds.' },
+      verify: ['Teachers table shows the new teacher with status Approved and a class code chip (e.g. DMNDQ7).', 'Firestore: teacherInvites/teacher@gmail.com exists; schools/{id}.teacherEmails contains the email.', 'classes/DMNDQ7 has schoolId = the school and joinCodeExpiresAt ≈ +30 days.', 'Audit log entry teacher.create carries schoolId (visible to the school admin\'s own Data access card).'],
+      apply(db) {
+        db[`teacherInvites/teacher@gmail.com`] = { email: 'teacher@gmail.com', schoolId: SCH, createdAt: ts(1, '09:05') };
+        db[`schools/${SCH}`].teacherEmails = ['teacher@gmail.com'];
+        db[`Auth/teacher@gmail.com`] = { uid: TCH, email: 'teacher@gmail.com', provider: 'password', createdVia: 'secondary app admin-create-*' };
+        db[`users/${TCH}`] = { uid: TCH, email: 'teacher@gmail.com', displayName: 'Teacher Dizon', firstName: 'Teacher Dizon', role: 'teacher', status: 'approved', schoolId: SCH, schoolCode: SCODE, photoURL: null, grades: {}, mastery: {}, practice: {}, createdAt: ts(1, '09:05'), lastLoginAt: ts(1, '09:05') };
+        db[`classes/${CODE}`] = { name: "Teacher Dizon's Class", teacherId: TCH, teacherName: 'Teacher Dizon', createdAt: ts(1, '09:05'), joinCode: CODE, joinCodeExpiresAt: EXP, archived: false, schoolId: SCH };
+        db[`auditLog/al03`] = { at: ts(1, '09:05'), actorUid: ADM, actorEmail: 'schooladmin@gmail.com', schoolId: SCH, action: 'teacher.create', targetType: 'user', targetId: TCH, targetLabel: 'teacher@gmail.com', details: { schoolId: SCH, classCode: CODE } };
+      }
+    },
+    {
+      phase: 'B · Class', actor: 'teacher', title: 'Teacher signs in and sees the class code',
+      body: 'The educator door is role-locked. The console lists classes where teacherId == uid. The teacher reads the active joinCode (DMNDQ7) to share verbally or on the board; the app has no in-app send.',
+      fn: 'signInWithEmail() · useTeacherClasses() · regenerateJoinCode() (optional)', file: 'src/lib/auth.ts · src/lib/teacher.ts', route: '/teacher/login → /teacher → Classes',
+      flows: [['D1', 'r'], ['D2', 'w'], ['D4', 'r']],
+      rule: { v: 'allow', path: 'classes · list', code: "allow get: if true;      // School Door confirms a code pre-auth\nallow list: if signedIn();", why: 'Listing is signed-in only (prevents code enumeration). The teacher\'s own query filters by teacherId in the database (rule R2).' },
+      verify: ['Classes tab shows "Teacher Dizon\'s Class" with code DMNDQ7 and an expiry countdown.', 'Regenerate code → old code immediately returns "invalid" on /school-signup.'],
+      apply(db) { db[`users/${TCH}`].lastLoginAt = ts(1, '10:00'); }
+    },
+    {
+      phase: 'E · Assign', actor: 'teacher', title: 'Authors a quiz, a mission and a bulletin notice',
+      body: 'Teacher-authored content lives as arrays ON the class doc, written inside a transaction (read-modify-write) so two tabs cannot clobber each other. There are deliberately no separate quiz/mission collections.',
+      fn: 'saveQuiz() · saveMission() · saveAnnouncement() → upsertClassArrayItem() (runTransaction)', file: 'src/lib/teacher.ts', route: '/teacher → Quiz Builder · Missions · Bulletin',
+      flows: [['D4', 'rw']],
+      rule: { v: 'allow', path: 'classes/{classId} · update', code: "allow update, delete: if isAdmin()\n  || (signedIn() && resource.data.teacherId == request.auth.uid);", why: 'Only the owning teacher (or the super admin) may change a class doc. Students read it but never write it.' },
+      verify: ['Quiz Builder → Seed from curriculum or add 3 questions → Save; the quiz appears under the class.', 'Firestore: classes/DMNDQ7.quizzes[0].questions[].answer is an index into choices.', 'Missions tab: targets carry practiceKey (the counter that proves practice).'],
+      apply(db) {
+        const c = db[`classes/${CODE}`];
+        c.quizzes = [{ id: QUIZ, title: 'Atomic Structure Check', createdAt: 1764064800000, questions: [
+          { prompt: 'How many protons does a carbon atom have?', choices: ['4', '6', '8', '12'], answer: 1 },
+          { prompt: 'Which subatomic particle carries no charge?', choices: ['Proton', 'Neutron', 'Electron', 'Positron'], answer: 1, hint: 'It sits in the nucleus with the proton.' },
+          { prompt: 'Ground-state electron configuration of neon (Z = 10)?', choices: ['1s² 2s² 2p⁴', '1s² 2s² 2p⁶', '1s² 2s² 2p⁶ 3s¹', '[He] 2s² 2p⁵'], answer: 1 } ] }];
+        c.missions = [{ id: MISSION, title: 'Week 1 · Build & Balance', note: 'Finish both before Friday.', createdAt: 1764065100000, targets: [
+          { moduleId: 'atomic-builder', label: 'Atomic Builder', practiceKey: 'atomic-builder' },
+          { moduleId: 'equation-balancer', label: 'Equation Balancer trial', practiceKey: 'equation-balancer-trial' } ] }];
+        c.announcements = [{ id: ANN, body: 'Quiz 1 closes Friday. Bring your Grimoire cards for the AR scan on Thursday.', pinned: true, createdAt: 1764065400000 }];
+      }
+    },
+    {
+      phase: 'C · Enrol', actor: 'student', title: 'Two students type the class code and request to join',
+      body: 'As the 6 chars are typed, the School Door reads classes/{CODE} BEFORE any account exists (public get) and shows the class name. On sign-up each student\'s profile is created, then a join REQUEST is written and mirrored as pendingClassId on their own doc. Nobody is on the roster yet.',
+      fn: 'resolveClassByCode() · signUpWithEmail() · requestToJoinClass()', file: 'src/components/SchoolDoor.tsx → src/lib/teacher.ts, src/lib/auth.ts', route: '/school-signup',
+      flows: [['D4', 'r'], ['D1', 'w'], ['D2', 'w'], ['D13', 'w']],
+      rule: { v: 'allow', path: 'classes · get (signed out) → users · create → classes/{id}/requests/{uid} · create', code: "classes:  allow get: if true;\nusers:    allow create: if request.auth.uid == userId && (role != 'teacher' || hasTeacherInvite()) ...\nrequests: allow create: if request.auth.uid == studentId;", why: 'Knowing the code is the secret; the class doc exposes only name + teacher name. A student can only create a request under their own uid.' },
+      verify: ['Typing DMNDQ7 shows "You\'re joining Teacher Dizon\'s Class" before signing up; a wrong code says invalid; an expired one says ask your teacher.', 'After sign-up the student lands on /app with a "request pending" state.', 'Firestore: classes/DMNDQ7/requests/{uid} exists; users/{uid}.pendingClassId = DMNDQ7; no classId, no schoolId.'],
+      apply(db) {
+        const mk = (uid, mail, first, last, hm) => {
+          db[`Auth/${mail}`] = { uid, email: mail, provider: 'password' };
+          db[`users/${uid}`] = { uid, email: mail, displayName: `${first} ${last}`, firstName: first, lastName: last, photoURL: null, role: 'student', grades: {}, mastery: {}, practice: {}, createdAt: ts(2, hm), lastLoginAt: ts(2, hm), pendingClassId: CODE, pendingClassName: "Teacher Dizon's Class" };
+          db[`classes/${CODE}/requests/${uid}`] = { uid, name: `${first} ${last}`, email: mail, requestedAt: ts(2, hm) };
+        };
+        mk(ANA, 'ana.reyes@example.edu.ph', 'Ana', 'Reyes', '07:40');
+        mk(BEN, 'ben.cruz@example.edu.ph', 'Ben', 'Cruz', '07:43');
+      }
+    },
+    {
+      phase: 'C · Enrol', actor: 'teacher', title: 'Teacher accepts both requests (one atomic batch each)',
+      body: 'Accept = roster entry + stamp the student\'s classId/className + clear pending + delete the request, committed as one writeBatch so a failure cannot leave a student half-enrolled. Note what is NOT written: schoolId. The teacher is not allowed to write it.',
+      fn: 'acceptJoinRequest() (writeBatch)', file: 'src/lib/teacher.ts', route: '/teacher → Classes → Join requests → Accept',
+      flows: [['D13', 'r'], ['D5', 'w'], ['D2', 'w'], ['D13', 'w']],
+      rule: { v: 'allow', path: 'roster · create → users/{student} · update → requests · delete', code: "roster:   allow create, update: if request.auth.uid == studentId || classTeacher() == request.auth.uid;\nusers:    || (isApprovedTeacher() && changedKeys().hasOnly(\n            ['grades','mastery','weightedScores','classId','className','pendingClassId','pendingClassName']));\nrequests: allow delete: if request.auth.uid == studentId || reqClassTeacher() == request.auth.uid;", why: 'The hasOnly list is exactly the keys the batch touches. Adding schoolId to the batch would fail the whole batch (see probe 3), which is why schoolId is picked up later by the student themself.' },
+      verify: ['Join requests list empties; roster shows Ana Reyes and Ben Cruz.', 'Student window: the pending banner disappears and the class name shows on /app without a reload (live snapshot).', 'Firestore: users/{ana}.classId = DMNDQ7, pendingClassId = null, still NO schoolId.'],
+      apply(db) {
+        for (const [uid, name, mail, hm] of [[ANA, 'Ana Reyes', 'ana.reyes@example.edu.ph', '10:15'], [BEN, 'Ben Cruz', 'ben.cruz@example.edu.ph', '10:15']]) {
+          db[`classes/${CODE}/roster/${uid}`] = { uid, name, email: mail, joinedAt: ts(2, hm) };
+          Object.assign(db[`users/${uid}`], { classId: CODE, className: "Teacher Dizon's Class", pendingClassId: null, pendingClassName: null });
+          delete db[`classes/${CODE}/requests/${uid}`];
+        }
+      }
+    },
+    {
+      phase: 'G2 · Oversee', actor: 'school', title: 'School admin opens Students — and sees nobody',
+      body: 'The Students module queries users where schoolId == this school AND role == student. Both students are enrolled, but neither doc carries schoolId yet, so the query legitimately returns zero rows. The class itself IS visible (classes carry schoolId from creation).',
+      fn: 'useSchoolStudents() · useSchoolClasses()', file: 'src/lib/schools.ts', route: '/school → Students · Classes',
+      flows: [['D2', 'r'], ['D4', 'r']],
+      rule: { v: 'allow', path: 'users · list (query-scoped)', code: "allow read: if signedIn() && ( ... || (isSchoolAdmin() && resource.data.schoolId == me().schoolId));", why: 'Rules are not filters: the query\'s where("schoolId","==",mine) is what makes the rule provable for every result. Students without the field simply never match.' },
+      verify: ['Students table: 0 rows at this moment, even though the teacher\'s roster shows 2.', 'Classes table: 1 class, 2 enrolled (roster count comes from the class, not from users).'],
+      apply() {}
+    },
+    {
+      phase: 'C · Enrol', actor: 'student', title: 'Students sign in again — schoolId self-heals',
+      body: 'On the next sign-in, ensureUserProfile notices: no schoolId, role student, classId set. It reads classes/{classId}.schoolId and stamps it onto the student\'s own doc. The student is now visible to the school admin.',
+      fn: 'signInWithEmail() → ensureUserProfile() (self-heal branch)', file: 'src/lib/auth.ts', route: '/login',
+      flows: [['D1', 'r'], ['D4', 'r'], ['D2', 'w']],
+      rule: { v: 'allow', path: 'users/{self} · update', code: "|| (request.auth.uid == userId\n    && !changedKeys().hasAny(['grades','mastery','weightedScores','role','status']))", why: 'schoolId and lastLoginAt are not protected keys, so the owner may write them. This is the same clause as step 3.' },
+      verify: ['Sign Ana out and back in at /login; refresh the school admin\'s Students tab → Ana appears. Ben stays missing until HE signs in again.', 'Firestore: users/{ana}.schoolId now equals classes/DMNDQ7.schoolId.'],
+      apply(db) {
+        Object.assign(db[`users/${ANA}`], { lastLoginAt: ts(3, '07:30'), schoolId: SCH });
+        Object.assign(db[`users/${BEN}`], { lastLoginAt: ts(3, '07:52'), schoolId: SCH });
+      }
+    },
+    {
+      phase: 'D · Learn', actor: 'student', title: 'Ana practises; her bests fan out to the roster',
+      body: 'Every module increments practice.* (engagement, never a grade). A trial run keeps the BEST result, pays aurum (stars × 5, +5 for perfect), and then syncRosterStats mirrors name + game stats onto her roster entry so classmates\' leaderboards can read them cheaply. A Daily Starters run and a card scan land on her doc too — but do not re-sync the roster.',
+      fn: 'logPractice() · recordTrial() → syncRosterStats() · recordStarterRun() · scanCard()', file: 'src/lib/profile.ts', route: '/atomic-builder · /equation-balancer · /starters · /scanner',
+      flows: [['D2', 'rw'], ['D5', 'w']],
+      rule: { v: 'allow', path: 'users/{self} · update → classes/{id}/roster/{self} · update', code: "users:  || (request.auth.uid == userId && !changedKeys().hasAny(['grades','mastery','weightedScores','role','status']))\nroster: allow create, update: if request.auth.uid == studentId || classTeacher() == request.auth.uid;", why: 'A student can write any engagement field on their own doc but never grades, mastery, weightedScores, role or status.' },
+      verify: ['Finish an Equation Balancer trial → the Bench (/app) shows aurum +20 and 3★; /leaderboard shows Ana with 3 stars.', 'Brew the Daily Starters → streak 1 on /app; /leaderboard still shows streak 0 until the next trial or duel (see Findings).', 'Firestore: users/{ana}.trials["equation-balancer"] = {best 10, outOf 10, stars 3, timeSec 95, plays 1}.'],
+      apply(db) {
+        const a = db[`users/${ANA}`];
+        a.practice = { 'atomic-builder': 1, 'equation-balancer-trial': 1, starters: 1, lastActiveAt: ts(3, '08:20') };
+        a.trials = { 'equation-balancer': { best: 10, outOf: 10, stars: 3, timeSec: 95, plays: 1 } };
+        a.aurum = 23;
+        a.starterStreak = { count: 1, lastDay: '2026-11-27', best: 1 };
+        a.starterHistory = [{ day: '2026-11-27', score: 3, outOf: 3, source: 'fallback', questions: ['…3 questions…'] }];
+        a.grimoire = ['H']; a.grimoireScans = { H: ts(3, '08:20') };
+        db[`classes/${CODE}/roster/${ANA}`] = { ...db[`classes/${CODE}/roster/${ANA}`], displayName: 'Ana Reyes', stars: 3, aurum: 20, duelWins: 0, compounds: 0, streak: 0, statsAt: ts(3, '08:05') };
+        const b = db[`users/${BEN}`];
+        b.practice = { 'equation-balancer-trial': 1, lastActiveAt: ts(3, '08:30') };
+        b.trials = { 'equation-balancer': { best: 7, outOf: 10, stars: 2, timeSec: 140, plays: 1 } };
+        b.aurum = 10;
+        db[`classes/${CODE}/roster/${BEN}`] = { ...db[`classes/${CODE}/roster/${BEN}`], displayName: 'Ben Cruz', stars: 2, aurum: 10, duelWins: 0, compounds: 0, streak: 0, statsAt: ts(3, '08:30') };
+      }
+    },
+    {
+      phase: 'E · Assign', actor: 'student', title: 'Students take the quiz on /assignments',
+      body: 'The Assignments page reads the class doc (quizzes, missions, pinned notice first) and scores the quiz client-side against questions[].answer. The result is written to the student\'s OWN doc, keyed by quiz id, keeping the latest attempt. Missions need no write: they are proven by practice.* counters the modules already incremented.',
+      fn: 'recordAssignmentResult()', file: 'src/routes/assignments.tsx → src/lib/profile.ts', route: '/assignments',
+      flows: [['D4', 'r'], ['D2', 'w']],
+      rule: { v: 'allow', path: 'users/{self} · update', code: "|| (request.auth.uid == userId\n    && !changedKeys().hasAny(['grades','mastery','weightedScores','role','status']))", why: 'assignmentResults is a student-written field — it is a quiz score, not a grade. Grades are the teacher-only keys.' },
+      verify: ['Pinned bulletin shows at the top; the quiz lists 3 questions; submitting shows "3 / 3" immediately.', 'Mission card ticks Atomic Builder and Equation Balancer from the counters, with no extra action.', 'Firestore: users/{ana}.assignmentResults[quizId] = {score 3, outOf 3}; practice.assignments = 1.'],
+      apply(db) {
+        const a = db[`users/${ANA}`]; a.assignmentResults = { [QUIZ]: { score: 3, outOf: 3 } }; a.practice.assignments = 1; a.practice.lastActiveAt = ts(3, '09:10');
+        const b = db[`users/${BEN}`]; b.assignmentResults = { [QUIZ]: { score: 2, outOf: 3 } }; b.practice.assignments = 1; b.practice.lastActiveAt = ts(3, '09:14');
+      }
+    },
+    {
+      phase: 'E · Assign', actor: 'teacher', title: 'Teacher watches results arrive',
+      body: 'Quiz Builder fans in: roster (who) × each student\'s user doc (assignmentResults, practice). Nothing is written. The same fan-in powers Overview, Performance, Daily Starters and Collections tabs.',
+      fn: 'useRoster() · useClassProfiles()', file: 'src/lib/teacher.ts', route: '/teacher → Quiz Builder · Performance',
+      flows: [['D5', 'r'], ['D2', 'r']],
+      rule: { v: 'allow', path: 'users/{student} · get', code: "allow read: if signedIn() && (request.auth.uid == userId || isApprovedTeacher() || isAdmin() || ...);", why: 'isApprovedTeacher() = me().role == "teacher" && me().status == "approved". Any approved teacher can read any student profile (not only their own roster) — see Access matrix.' },
+      verify: ['Quiz Builder → results list shows Ana 3/3 and Ben 2/3 without a reload.', 'Performance → matrix shows practice counts; "struggling concepts" aggregates misses.'],
+      apply() {}
+    },
+    {
+      phase: 'G · Grade', actor: 'teacher', title: 'Sets up the DepEd weighted gradebook for the class',
+      body: 'Component weights (WW 40 / PT 40 / QA 20) and per-quarter score items with a highest-possible and optional topic tag are saved on the class doc under grading. This is configuration, not marks.',
+      fn: 'addGradeItem() · setWeights() → saveGradingConfig()', file: 'src/lib/grading.ts · src/components/WeightedGradebook.tsx', route: '/teacher → Gradebook → Set up',
+      flows: [['D4', 'w']],
+      rule: { v: 'allow', path: 'classes/{classId} · update', code: "allow update, delete: if isAdmin()\n  || (signedIn() && resource.data.teacherId == request.auth.uid);", why: 'Same owner clause as authoring quizzes: the gradebook schema is class content.' },
+      verify: ['Gradebook → Set up: add a WW item (10 pts), a PT item (20 pts), a QA item (50 pts) for Q1.', 'Firestore: classes/DMNDQ7.grading.items.Q1.ww[0].total = 10; weights = {ww 40, pt 40, qa 20}.'],
+      apply(db) {
+        db[`classes/${CODE}`].grading = { weights: { ww: 40, pt: 40, qa: 20 }, items: {
+          Q1: { ww: [{ id: 'ww-q1a', label: 'Quiz 1 · Atomic structure', total: 10, topic: 'Atomic Structure' }], pt: [{ id: 'pt-q1a', label: 'Lab · Titration report', total: 20, topic: 'Acids & Bases' }], qa: [{ id: 'qa-q1', label: 'First quarterly exam', total: 50 }] },
+          Q2: { ww: [], pt: [], qa: [] }, Q3: { ww: [], pt: [], qa: [] }, Q4: { ww: [], pt: [], qa: [] } } };
+      }
+    },
+    {
+      phase: 'G · Grade', actor: 'teacher', title: 'Enters raw marks — grades are computed, never stored',
+      body: 'Each cell writes one raw score to users/{uid}.weightedScores[classId][Q1][itemId]. The quarterly grade (PS → weighted → initial → DepEd transmutation, floor 60) and the final (average of quarters, pass 75) are computed on every render by lib/grading.ts. No grade number is ever persisted.',
+      fn: 'setStudentScore() · computeAllQuarters()', file: 'src/lib/grading.ts', route: '/teacher → Gradebook → Q1',
+      flows: [['D2', 'w'], ['D4', 'r']],
+      rule: { v: 'allow', path: 'users/{student} · update', code: "|| (isApprovedTeacher() && changedKeys().hasOnly(\n     ['grades','mastery','weightedScores','classId','className','pendingClassId','pendingClassName']));", why: 'weightedScores is teacher-only. A student\'s own update that touches it is refused (probe 1).' },
+      verify: ['Enter Ana 9 / 17 / 42 and Ben 6 / 12 / 29 → Q1 shows 91 (Passed) and 74 (Failed). Check the arithmetic in the table below.', 'Firestore: users/{ana}.weightedScores.DMNDQ7.Q1 = {ww-q1a 9, pt-q1a 17, qa-q1 42}; there is no "grade" field anywhere.', 'Clear a cell → it is removed (deleteField), not set to 0, so a partially graded quarter is not dragged down.'],
+      gradebook: true,
+      apply(db) {
+        db[`users/${ANA}`].weightedScores = { [CODE]: { Q1: { 'ww-q1a': 9, 'pt-q1a': 17, 'qa-q1': 42 } } };
+        db[`users/${BEN}`].weightedScores = { [CODE]: { Q1: { 'ww-q1a': 6, 'pt-q1a': 12, 'qa-q1': 29 } } };
+      }
+    },
+    {
+      phase: 'G · Grade', actor: 'student', title: 'Ana opens the Bench — her quarterly grade is not there',
+      body: 'The student reads her own doc live. "My Progress" on /app renders only the legacy grades/mastery map (empty for this class), badges and the Craft ladder. The page never reads weightedScores or the class grading config, so the 91 the teacher and school admin see has no student-facing surface yet. The loop the thesis describes (assign → grade → student sees the grade) is open at this last step.',
+      fn: 'useUserProfile() (no grading read)', file: 'src/routes/app.tsx', route: '/app',
+      flows: [['D2', 'r']],
+      rule: { v: 'allow', path: 'users/{self} · get', code: "users:   allow read: if signedIn() && (request.auth.uid == userId || ...);", why: 'The read is permitted; the gap is in the page, not the rules. Ben cannot read Ana\'s doc either way (probe 4). Fix: read classes/{classId}.grading + own weightedScores and run computeAllQuarters on /app (FEATURE_AUDIT.html, next step 01).' },
+      verify: ['Ana\'s /app → My Progress still says "Your teacher sees your progress here"; no Q1 grade appears after the teacher enters marks.', 'Ben likewise sees nothing of his 74 or the failing state.'],
+      apply() {}
+    },
+    {
+      phase: 'G · Grade', actor: 'teacher', title: 'Exports the class grades as CSV',
+      body: 'The Gradebook tab builds Student, Q1–Q4, Final, Remarks from the computed rows and downloads it with a UTF-8 BOM for Excel. No read beyond what the tab already holds; nothing is written.',
+      fn: 'WeightedGradebook exportCsv() → downloadCsv()', file: 'src/components/WeightedGradebook.tsx · src/lib/teacher.ts', route: '/teacher → Gradebook → Export CSV',
+      flows: [['D5', 'r'], ['D2', 'r']],
+      rule: { v: 'allow', path: 'client-side only', code: "// no Firestore write — Blob download in the browser", why: 'The older lib helper buildClassGradesCsv() still exists and exports the LEGACY 5-topic grades/mastery, not the weighted grades (see Findings).' },
+      verify: ['Downloaded alchemix-grades-DMNDQ7.csv opens in Excel with rows: Ana Reyes,91,,,,91,Passed and Ben Cruz,74,,,,74,Failed.', 'Names with commas are quoted (csvCell).'],
+      csv: true,
+      apply() {}
+    },
+    {
+      phase: 'G2 · Oversee', actor: 'school', title: 'School admin reviews the school: teachers, classes, students, analytics, audit trail',
+      body: 'Every read is scoped by schoolId in the query. Analytics recomputes grades from classes.grading × users.weightedScores (same engine). The Data access card shows audit entries stamped with this school — teacher.create is visible; the two super-admin entries (schoolId null) are not.',
+      fn: 'useSchoolTeachers() · useSchoolClasses() · useSchoolStudents() · useSchoolAuditLog() · aiClassInsights() (E3, keyless fallback)', file: 'src/lib/schools.ts · src/lib/audit.ts · src/lib/ai.ts', route: '/school → Overview · Analytics · School',
+      flows: [['D2', 'r'], ['D4', 'r'], ['D11', 'r'], ['D14', 'r']],
+      rule: { v: 'allow', path: 'users · list · auditLog · list', code: "users:    || (isSchoolAdmin() && resource.data.schoolId == me().schoolId)\nauditLog: allow read: if isAdmin() || (isSchoolAdmin() && resource.data.schoolId == me().schoolId);", why: 'Both reads are provable only because the queries filter on schoolId == theirs (R2: filter in the database).' },
+      verify: ['Students: 2 rows now (after step 10). Teachers: 1. Classes: 1 with class average 83 and 1 of 2 passing.', 'Analytics → weak area flags "Acids & Bases" / QA for Ben via the rule-based fallback when no GEMINI_API_KEY is set.', 'School → Data access card lists teacher.create only.'],
+      apply() {}
+    },
+    {
+      phase: 'A0 · Provision', actor: 'super', title: 'Super admin audits everything and takes a snapshot',
+      body: 'The platform owner reads all users, all classes, the full append-only audit log, and saves a Version Machine snapshot (schools, users, classes by default). The snapshot is immutable; the backup action itself is audited.',
+      fn: 'useAllUsers() · useAuditLog() · createSnapshot() → logAudit("backup.snapshot")', file: 'src/lib/admin.ts · src/lib/audit.ts · src/lib/backup.ts', route: '/admin → Users · Audit log · Data & Backups',
+      flows: [['D2', 'r'], ['D4', 'r'], ['D14', 'rw'], ['D15', 'w']],
+      rule: { v: 'allow', path: 'backups · create · auditLog · create', code: "backups:  allow read, create, delete: if isAdmin();  allow update: if false;\nauditLog: allow create: if isAdmin() || isSchoolAdmin();  allow update, delete: if false;", why: 'Nobody, the super admin included, can edit or delete an audit entry or a snapshot. Rollback writes back only where rules allow (users/classes merge; deleted docs cannot be recreated from the client).' },
+      verify: ['Audit log shows 4 entries newest first: backup.snapshot, teacher.create, schoolAdmin.create, school.create.', 'Data & Backups: snapshot card shows counts {schools 1, users 5, classes 1}, "stored inline" (≤ 700 KB).'],
+      apply(db) {
+        db[`backups/bk01`] = { createdAt: ts(3, '18:00'), createdByEmail: 'superadmin@gmail.com', note: 'Pre-demo snapshot', counts: { schools: 1, users: 5, classes: 1 }, totalDocs: 7, sizeBytes: 9412, hasPayload: true, payload: '"{…JSON…}"' };
+        db[`auditLog/al04`] = { at: ts(3, '18:00'), actorUid: SA, actorEmail: 'superadmin@gmail.com', schoolId: null, action: 'backup.snapshot', targetType: 'item', targetId: 'bk01', targetLabel: 'Pre-demo snapshot', details: { totalDocs: 7, sizeBytes: 9412 } };
+      }
+    },
+  ];
+
+  // Precompute states
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const states = [{}];
+  for (const s of STEPS) { const db = clone(states[states.length - 1]); s.apply(db); states.push(db); }
+
+  // ───────────────────────── stage ─────────────────────────
+  const $ = sel => document.querySelector(sel);
+  const actorsEl = $('#actors'), storesEl = $('#stores'), arrows = $('#arrows');
+  actorsEl.innerHTML = ACTORS.map(a => `<div class="actor" id="actor-${a.id}"><div class="who">${a.who} <span class="ent">${a.ent}</span></div><div class="route">${a.route}</div><div class="ent" style="margin-top:2px">${a.mail}</div></div>`).join('');
+  storesEl.innerHTML = STORES.map(s => `<div class="store" id="store-${s.id}"><div class="did">${s.id}</div><div class="nm">${s.nm}</div><div class="cnt" id="cnt-${s.id}">—</div></div>`).join('');
+
+  function docCount(db, sid) {
+    return Object.keys(db).filter(p => storeOf(p) === sid).length;
+  }
+  function drawArrows(step) {
+    arrows.innerHTML = '';
+    if (!step) return;
+    const stageR = $('#stage').getBoundingClientRect();
+    const from = document.getElementById('actor-' + step.actor).getBoundingClientRect();
+    const fx = from.left + from.width / 2 - stageR.left, fy = from.bottom - stageR.top;
+    const defs = `<defs><marker id="mw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip w" d="M0 0 L10 5 L0 10 z"/></marker><marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip r" d="M0 0 L10 5 L0 10 z"/></marker></defs>`;
+    let html = defs;
+    for (const [sid, kind] of step.flows) {
+      const to = document.getElementById('store-' + sid).getBoundingClientRect();
+      const tx = to.left + to.width / 2 - stageR.left, ty = to.top - stageR.top;
+      const my = (fy + ty) / 2;
+      const kinds = kind === 'rw' ? ['w', 'r'] : [kind];
+      kinds.forEach((k, i) => {
+        const off = kinds.length > 1 ? (i === 0 ? -5 : 5) : 0;
+        const d = k === 'r'
+          ? `M${tx + off} ${ty} C ${tx + off} ${my}, ${fx + off} ${my}, ${fx + off} ${fy}`
+          : `M${fx + off} ${fy} C ${fx + off} ${my}, ${tx + off} ${my}, ${tx + off} ${ty}`;
+        html += `<path class="${k} anim" marker-end="url(#${k === 'r' ? 'mr' : 'mw'})" d="${d}"/>`;
+      });
+    }
+    arrows.innerHTML = html;
+  }
+
+  // ───────────────────────── rendering ─────────────────────────
+  let idx = 0, inspTab = 'D2', playing = false, timer = null;
+  const timelineEl = $('#timeline');
+  function renderTimeline() {
+    const phases = [];
+    STEPS.forEach((s, i) => { let p = phases.find(x => x.name === s.phase); if (!p) phases.push(p = { name: s.phase, idx: [] }); p.idx.push(i); });
+    timelineEl.innerHTML = phases.map(p => `<div class="tl-phase"><span class="lbl">${p.name}</span><div class="tl-dots">${p.idx.map(i => `<button class="tl-dot ${i < idx ? 'done' : ''} ${i === idx ? 'cur' : ''}" data-i="${i}" aria-label="Step ${i + 1}: ${STEPS[i].title}" title="${STEPS[i].title.replace(/"/g, '&quot;')}">${i + 1}</button>`).join('')}</div></div>`).join('');
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  function renderGradebook(db) {
+    const cfg = db[`classes/${CODE}`].grading;
+    const rows = [[ANA, 'Ana Reyes'], [BEN, 'Ben Cruz']].map(([uid, name]) => {
+      const sc = (db[`users/${uid}`].weightedScores || {})[CODE]?.Q1 || {};
+      const q = computeQuarter(cfg, 'Q1', sc);
+      return { name, q, sc };
+    });
+    const f = v => v === null ? '—' : v.toFixed(1);
+    return `<div class="h3">Computed Q1 (not stored anywhere)</div><div class="gradebox"><table>
+      <thead><tr><th>Student</th><th>WW raw</th><th>WW PS</th><th>PT raw</th><th>PT PS</th><th>QA raw</th><th>QA PS</th><th>Initial</th><th>Q1 grade</th><th>Remarks</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${r.name}</td>${r.q.comps.map(c => `<td>${c.raw}/${c.highest}</td><td>${f(c.ps)} × ${c.weight}%</td>`).join('')}<td>${f(r.q.initial)}</td><td><b>${r.q.grade}</b></td><td class="${r.q.grade >= 75 ? 'pass' : 'fail'}">${r.q.grade >= 75 ? 'Passed' : 'Failed'}</td></tr>`).join('')}</tbody>
+    </table></div><p class="step-body" style="font-size:12.5px;margin-top:6px">Transmutation: initial ≥ 60 → 75 + ⌊(initial − 60) / 1.6⌋; below 60 → 60 + ⌊initial / 4⌋. Ana: 36 + 34 + 16.8 = 86.8 → 91. Ben: 24 + 24 + 11.6 = 59.6 → 74.</p>`;
+  }
+  function renderCsv(db) {
+    const cfg = db[`classes/${CODE}`].grading;
+    const lines = ['Student,Q1,Q2,Q3,Q4,Final,Remarks'];
+    for (const [uid, name] of [[ANA, 'Ana Reyes'], [BEN, 'Ben Cruz']]) {
+      const g = computeQuarter(cfg, 'Q1', (db[`users/${uid}`].weightedScores || {})[CODE]?.Q1 || {}).grade;
+      lines.push(`${name},${g},,,,${g},${g >= 75 ? 'Passed' : 'Failed'}`);
+    }
+    return `<div class="h3">alchemix-grades-${CODE}.csv</div><div class="doc" style="margin-top:8px"><pre>${esc(lines.join('\n'))}</pre></div>`;
+  }
+
+  function renderStep() {
+    const s = STEPS[idx], db = states[idx + 1], prev = states[idx];
+    document.querySelectorAll('.actor').forEach(a => a.classList.toggle('active', a.id === 'actor-' + s.actor));
+    for (const st of STORES) {
+      const el = document.getElementById('store-' + st.id);
+      const f = s.flows.find(x => x[0] === st.id);
+      el.className = 'store' + (f ? ' ' + f[1] + ' chg' : '');
+      document.getElementById('cnt-' + st.id).textContent = docCount(db, st.id) + ' doc' + (docCount(db, st.id) === 1 ? '' : 's');
+    }
+    requestAnimationFrame(() => drawArrows(s));
+    const a = ACTORS.find(x => x.id === s.actor);
+    const flowsHtml = s.flows.map(([sid, k]) => { const st = STORES.find(x => x.id === sid); return `<li><span class="op ${k === 'r' ? 'r' : 'w'}">${k === 'rw' ? 'r + w' : k === 'r' ? 'read' : 'write'}</span><span><b>${sid}</b> ${st.nm}</span></li>`; }).join('');
+    const key = 'alchemix-dfs-verify-' + idx;
+    let checked = []; try { checked = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+    $('#stepcard').innerHTML = `
+      <div class="chips"><span class="chip phase">${s.phase}</span><span class="chip actor">${a.who}</span><span class="chip">Step ${idx + 1} of ${STEPS.length}</span></div>
+      <h2 class="step-title">${s.title}</h2>
+      <p class="step-body">${s.body}</p>
+      <dl class="kv"><dt>Function</dt><dd><code>${esc(s.fn)}</code></dd><dt>File</dt><dd><code>${esc(s.file)}</code></dd><dt>Where</dt><dd><code>${esc(s.route)}</code></dd></dl>
+      <div class="rule ${s.rule.v}"><div class="rl"><span>${esc(s.rule.path)}</span><span class="chip ${s.rule.v}">${s.rule.v === 'allow' ? 'Allowed' : 'Denied'}</span></div><code>${esc(s.rule.code)}</code><div class="why">${s.rule.why}</div></div>
+      <div class="h3">Data touched</div><ul class="flows">${flowsHtml}</ul>
+      ${s.gradebook ? renderGradebook(db) : ''}${s.csv ? renderCsv(db) : ''}
+      <div class="h3">Verify in the running app</div>
+      <ul class="verify">${s.verify.map((v, i) => `<li><input type="checkbox" id="v-${idx}-${i}" ${checked.includes(i) ? 'checked' : ''}><label for="v-${idx}-${i}">${v}</label></li>`).join('')}</ul>`;
+    $('#stepcard').querySelectorAll('.verify input').forEach((cb, i) => cb.addEventListener('change', () => {
+      const set = new Set(checked); cb.checked ? set.add(i) : set.delete(i); checked = [...set];
+      try { localStorage.setItem(key, JSON.stringify(checked)); } catch (e) {}
+    }));
+    $('#pos').textContent = `${idx + 1} / ${STEPS.length}`;
+    $('#prev').disabled = idx === 0; $('#next').disabled = idx === STEPS.length - 1;
+    renderTimeline();
+    renderInspector(db, prev, s);
+  }
+
+  // JSON with per-key highlight of changed top-level keys
+  function jsonHtml(obj, changedKeys, indent) {
+    indent = indent || '';
+    if (obj === null) return `<span class="b">null</span>`;
+    if (Array.isArray(obj)) {
+      if (!obj.length) return '[]';
+      const simple = obj.every(v => typeof v !== 'object' || v === null);
+      if (simple) return '[' + obj.map(v => jsonHtml(v)).join(', ') + ']';
+      return '[\n' + obj.map(v => indent + '  ' + jsonHtml(v, null, indent + '  ')).join(',\n') + '\n' + indent + ']';
+    }
+    if (typeof obj === 'object') {
+      const keys = Object.keys(obj);
+      if (!keys.length) return '{}';
+      return '{\n' + keys.map(k => {
+        const line = `${indent}  <span class="k">"${esc(k)}"</span>: ${jsonHtml(obj[k], null, indent + '  ')}`;
+        return changedKeys && changedKeys.has(k) ? `<span class="hl">${line}</span>` : line;
+      }).join(',\n') + '\n' + indent + '}';
+    }
+    if (typeof obj === 'string') return `<span class="s">"${esc(obj)}"</span>`;
+    if (typeof obj === 'number') return `<span class="n">${obj}</span>`;
+    return `<span class="b">${String(obj)}</span>`;
+  }
+  function renderInspector(db, prev, s) {
+    const touched = new Set(s.flows.filter(f => f[1] !== 'r').map(f => f[0]));
+    const paths = Object.keys(db), prevPaths = Object.keys(prev);
+    const gone = prevPaths.filter(p => !(p in db));
+    $('#insp-tabs').innerHTML = STORES.map(st => `<button class="tab ${st.id === inspTab ? 'cur' : ''} ${touched.has(st.id) ? 'touched' : ''}" data-t="${st.id}" role="tab" aria-selected="${st.id === inspTab}">${st.id} ${st.col} <span style="opacity:.7">${docCount(db, st.id)}</span></button>`).join('');
+    $('#insp-tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { inspTab = b.dataset.t; renderInspector(db, prev, s); }));
+    const when = STEPS[idx].flows.length ? `after step ${idx + 1}` : '';
+    $('#insp-when').textContent = when;
+    const docs = paths.filter(p => storeOf(p) === inspTab).sort();
+    const goneHere = gone.filter(p => storeOf(p) === inspTab);
+    if (!docs.length && !goneHere.length) { $('#insp-docs').innerHTML = `<div class="empty">No documents in ${STORES.find(x => x.id === inspTab).nm} yet.</div>`; return; }
+    const diffKeys = (a, b) => { const ks = new Set(); for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (JSON.stringify(a?.[k]) !== JSON.stringify(b?.[k])) ks.add(k); return ks; };
+    $('#insp-docs').innerHTML = docs.map(p => {
+      const isNew = !(p in prev); const ch = isNew ? null : diffKeys(prev[p], db[p]);
+      const cls = isNew ? 'new' : (ch && ch.size ? 'changed' : '');
+      const st = isNew ? 'created' : (ch && ch.size ? `${ch.size} key${ch.size === 1 ? '' : 's'} changed` : 'unchanged');
+      return `<div class="doc ${cls}"><div class="doc-h"><span class="path">${esc(p)}</span><span class="st">${st}</span></div><pre>${jsonHtml(db[p], isNew ? new Set(Object.keys(db[p])) : ch)}</pre></div>`;
+    }).join('') + goneHere.map(p => `<div class="doc gone"><div class="doc-h"><span class="path">${esc(p)}</span><span class="st">deleted</span></div><pre>${jsonHtml(prev[p])}</pre></div>`).join('');
+  }
+
+  // ───────────────────────── probes ─────────────────────────
+  const PROBES = [
+    { who: 'Student (Ana)', what: 'Edits her own grades', path: `users/${ANA} · update {grades.Atomic Structure}`, v: false,
+      trace: [["request.auth.uid == userId", true], ["!changedKeys().hasAny(['grades','mastery','weightedScores','role','status'])", false, "changedKeys() = {grades}"], ["isApprovedTeacher()", false, "me().role == 'student'"], ["isAdmin()", false]],
+      so: 'Grades, mastery and weightedScores are teacher-only keys. Engagement counters stay student-writable.' },
+    { who: 'Student (Ana)', what: 'Promotes herself to teacher', path: `users/${ANA} · update {role: "teacher", status: "approved"}`, v: false,
+      trace: [["changedKeys().hasOnly(['role','schoolId','status','lastLoginAt']) && role == 'teacher' && status == 'approved'", true], ["hasTeacherInvite() → exists(teacherInvites/ana.reyes@example.edu.ph)", false], ["!changedKeys().hasAny([..., 'role', 'status'])", false]],
+      so: 'Only an email the school admin provisioned can become a teacher. Self-promotion needs the invite doc.' },
+    { who: 'Teacher', what: 'Stamps schoolId on Ana while accepting her', path: `users/${ANA} · update {classId, className, pendingClassId, pendingClassName, schoolId}`, v: false,
+      trace: [["isApprovedTeacher()", true], ["changedKeys().hasOnly(['grades','mastery','weightedScores','classId','className','pendingClassId','pendingClassName'])", false, "schoolId is not in the list"], ["isAdmin()", false]],
+      so: 'The whole acceptJoinRequest batch would fail. This is the reason schoolId is self-healed by the student at their next sign-in (step 10).' },
+    { who: 'Classmate (Ben)', what: 'Reads Ana\'s full profile', path: `users/${ANA} · get`, v: false,
+      trace: [["request.auth.uid == userId", false], ["isApprovedTeacher()", false, "me().role == 'student'"], ["isAdmin()", false], ["isSchoolAdmin() && …", false]],
+      so: 'Profiles are owner / teacher / admin only. Peer visibility goes through the roster entry (next probe).' },
+    { who: 'Classmate (Ben)', what: 'Reads Ana\'s roster entry (leaderboard)', path: `classes/${CODE}/roster/${ANA} · get`, v: true,
+      trace: [["request.auth.uid == studentId", false], ["classTeacher() == request.auth.uid", false], ["isClassmate() → exists(classes/DMNDQ7/roster/uid_ben)", true]],
+      so: 'The roster mirrors name + game stats only (syncRosterStats), never grades or email beyond what the student entered at join.' },
+    { who: 'School admin', what: 'Deactivates the school', path: `schools/${SCH} · update {active: false}`, v: false,
+      trace: [["isAdmin()", false], ["isSchoolAdmin() && me().schoolId == schoolId", true], ["affectedKeys().hasOnly(['name','logoUrl','brandColor','code','teacherEmails'])", false, "active is not in the list"]],
+      so: 'A school admin edits branding and the code; lifecycle (active, adminEmails, createdBy) stays with the super admin.' },
+    { who: 'School admin', what: 'Changes the brand colour', path: `schools/${SCH} · update {brandColor: "#1b2340"}`, v: true,
+      trace: [["isSchoolAdmin() && me().schoolId == schoolId", true], ["affectedKeys().hasOnly(['name','logoUrl','brandColor','code','teacherEmails'])", true]],
+      so: 'Branding is the school admin\'s own surface; it is audited as school.update.' },
+    { who: 'School admin of ANOTHER school', what: 'Reads Ana\'s profile', path: `users/${ANA} · get`, v: false,
+      trace: [["isSchoolAdmin()", true], ["resource.data.schoolId == me().schoolId", false, `'${SCH}' != 'sch_other'`], ["isApprovedTeacher() / isAdmin()", false]],
+      so: 'Tenant isolation holds at the document level, not only in the UI query.' },
+    { who: 'Super admin', what: 'Edits an audit entry', path: 'auditLog/al03 · update {action: "nothing"}', v: false,
+      trace: [["allow update, delete: if false", false, "no principal can pass a literal false"]],
+      so: 'The audit log is append-only even for the platform owner. The same applies to backups (update: false).' },
+    { who: 'Signed-out visitor', what: 'Looks up a class by code', path: `classes/${CODE} · get`, v: true,
+      trace: [["allow get: if true", true]],
+      so: 'By design: the School Door must confirm a code before an account exists. The doc exposes name + teacher name, and now also quizzes/missions/announcements/grading config (see Findings).' },
+    { who: 'Signed-out visitor', what: 'Lists all classes', path: 'classes · list', v: false,
+      trace: [["allow list: if signedIn()", false]],
+      so: 'Enumeration needs a session; the joinCode field query in resolveClassByCode is wrapped in try/catch for exactly this.' },
+    { who: 'Signed-out visitor', what: 'Rewrites module visibility', path: 'config/modules · write {hidden: ["/study", "/quiz"]}', v: true, flag: true,
+      trace: [["allow write: if true   // TEMP (owner testing)", true]],
+      so: 'Anyone can hide or show student modules for everyone. Restore `allow write: if isAdmin();` and redeploy rules before students use the app (DATA_INVENTORY D10 audit note).' },
+    { who: 'Teacher', what: 'Deletes a class owned by another teacher', path: 'classes/OTHER1 · delete', v: false,
+      trace: [["isAdmin()", false], ["resource.data.teacherId == request.auth.uid", false]],
+      so: 'Class ownership is per teacher; school admins have no class write at all (they oversee via reads).' },
+    { who: 'Any signed-in user', what: 'Reads every teacher invite', path: 'teacherInvites · list', v: true, flag: true,
+      trace: [["allow read: if signedIn()", true]],
+      so: 'Any student can list the emails of every provisioned teacher and school admin (teacherInvites and schoolAdminInvites both read: signedIn()). Low risk, but worth narrowing to the owner\'s own email + admins.' },
+  ];
+  let probeIdx = 0;
+  function renderProbes() {
+    $('#probe-list').innerHTML = PROBES.map((p, i) => `<button class="probe ${i === probeIdx ? 'cur' : ''}" data-i="${i}"><span><span class="t">${esc(p.what)}</span><br><span class="a">${esc(p.who)}</span></span><span class="chip ${p.flag ? 'warn' : p.v ? 'allow' : 'deny'}">${p.v ? (p.flag ? 'Allowed ⚠' : 'Allowed') : 'Denied'}</span></button>`).join('');
+    $('#probe-list').querySelectorAll('.probe').forEach(b => b.addEventListener('click', () => { probeIdx = +b.dataset.i; renderProbes(); }));
+    const p = PROBES[probeIdx];
+    $('#probe-trace').innerHTML = `<div class="chips"><span class="chip actor">${esc(p.who)}</span><span class="chip ${p.flag ? 'warn' : p.v ? 'allow' : 'deny'}">${p.v ? 'Allowed' : 'Denied'}${p.flag ? ' · flag' : ''}</span></div>
+      <h3 class="step-title" style="font-size:16px">${esc(p.what)}</h3>
+      <p class="mono" style="color:var(--ink-2);margin:6px 0 10px">${esc(p.path)}</p>
+      <div class="trace">${p.trace.map((t, i) => `<div class="tr"><span style="color:var(--ink-3);font-variant-numeric:tabular-nums">${i + 1}</span><span><code>${esc(t[0])}</code>${t[2] ? `<div style="font-size:12px;color:var(--ink-3)">${esc(t[2])}</div>` : ''}</span><span class="v ${t[1] ? 't' : 'f'}">${t[1] ? 'true' : 'false'}</span></div>`).join('')}</div>
+      <p class="step-body" style="margin-top:12px">${p.so}</p>`;
+  }
+
+  // ───────────────────────── access matrix ─────────────────────────
+  const ROLES = ['Signed out', 'Student (own)', 'Classmate', 'Teacher (approved)', 'School admin (same school)', 'School admin (other)', 'Super admin'];
+  // cells: '' none · 'R' · 'W' · 'RW' · with optional note; flag = widen-worthy
+  const MATRIX = [
+    ['users (D2)', ['', 'R·W', 'no', 'R·W', 'R·W', 'no', 'RW·del'], ['', 'W: all but grades/mastery/weightedScores/role/status', '', 'W: grades, mastery, weightedScores, class stamps', 'W: status only', '', '']],
+    ['users/·/evidence (D3)', ['', 'R·C·del', 'no', 'R·W', 'no', 'no', 'R·W·del'], ['', '', '', 'W: teacherApproved', 'no rule for school admins', '', '']],
+    ['classes (D4) get', ['R', 'R', 'R', 'R·W', 'R', 'R', 'RW·del'], ['public by design', '', '', 'W: own classes only', '', '', '']],
+    ['classes (D4) list', ['no', 'R', 'R', 'R', 'R', 'R', 'R'], ['', '', '', '', '', '', '']],
+    ['classes/·/roster (D5)', ['', 'R·W', 'R', 'R·W·del', 'no', 'no', 'no'], ['', 'own entry', 'any classmate', 'class teacher', 'console reads users instead', '', 'not even super admin']],
+    ['classes/·/requests (D13)', ['', 'R·C·del', 'no', 'R·del', 'no', 'no', 'no'], ['', 'own request', '', 'class teacher', '', '', '']],
+    ['duels (D6)', ['', 'R·W', 'R·W', 'no', 'no', 'no', 'no'], ['', 'if listed in players[]', 'if listed in players[]', '', '', '', '']],
+    ['verifications (D7)', ['', 'R·W own', 'no', 'R·W own', 'R·W', 'no', 'RW·del'], ['', '', '', '', 'for teachers in own school', '', '']],
+    ['schools (D11)', ['', 'R', 'R', 'R', 'R·W', 'R', 'RW·del'], ['', 'any school', '', '', 'W: name, logoUrl, brandColor, code, teacherEmails', 'reads all schools', '']],
+    ['schoolAdminInvites (D12)', ['', 'R', 'R', 'R', 'R', 'R', 'R·W'], ['', 'flag', 'flag', '', '', '', '']],
+    ['teacherInvites (D16)', ['', 'R', 'R', 'R', 'R·W', 'R', 'R·W'], ['', 'flag', 'flag', '', 'W: own schoolId', '', '']],
+    ['auditLog (D14)', ['', 'no', 'no', 'no', 'R·C', 'no', 'R·C'], ['', '', '', '', 'own school entries', '', 'never update/delete']],
+    ['backups (D15)', ['', 'no', 'no', 'no', 'no', 'no', 'R·C·del'], ['', '', '', '', '', '', 'never update']],
+    ['config (D10)', ['R·W', 'R·W', 'R·W', 'R·W', 'R·W', 'R·W', 'R·W'], ['TEMP: write open', 'flag', 'flag', 'flag', 'flag', 'flag', '']],
+  ];
+  function renderMatrix() {
+    $('#matrix').innerHTML = `<table><thead><tr><th class="row">store</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr></thead><tbody>${MATRIX.map(([store, cells, notes]) => `<tr><th class="row">${esc(store)}</th>${cells.map((c, i) => {
+      const flag = notes[i] === 'flag' || (store.startsWith('config') && c);
+      const cls = flag ? 'flag' : !c || c === 'no' ? 'none' : /W|C|del/.test(c) ? 'rw' : 'r';
+      const note = notes[i] && notes[i] !== 'flag' ? `<small>${esc(notes[i])}</small>` : (flag && !store.startsWith('config') ? '<small>wider than needed</small>' : '');
+      return `<td class="${cls}">${c || '—'}${note}</td>`;
+    }).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+
+  // ───────────────────────── findings ─────────────────────────
+  const FINDINGS = [
+    { sev: 'gap', t: 'config/{docId} is world-writable', p: '<code>allow write: if true</code> is a TEMP owner-testing opening so the /modules Curator works signed-out. Anyone can hide modules for every student. Restore <code>allow write: if isAdmin();</code> and run <code>firebase deploy --only firestore:rules</code> before any classroom use.' },
+    { sev: 'watch', t: 'Students are invisible to their school admin until they sign in again', p: 'acceptJoinRequest cannot write schoolId (teacher hasOnly list), so the Students module and school-wide analytics only count a student after the ensureUserProfile self-heal on their NEXT sign-in (steps 8 → 10). Expected in a demo: accept two students, see zero. Options: let the teacher write schoolId (add it to the hasOnly list, guarded by the class\'s schoolId) or have the student stamp it at request time.' },
+    { sev: 'watch', t: 'Leaderboard streak and compounds lag behind the profile', p: 'syncRosterStats runs only inside recordTrial and recordDuel. recordStarterRun, recordCompound, scanCard and earnAurum update users/{uid} but not the roster mirror, so /leaderboard shows stale streak, compounds and aurum until the student\'s next trial or duel (step 11: profile aurum 23, roster aurum 20, streak 0).' },
+    { sev: 'watch', t: 'The lib CSV exporter exports the legacy gradebook', p: '<code>buildClassGradesCsv()</code> in src/lib/teacher.ts fans roster × legacy <code>grades</code>/<code>mastery</code> (5 flat topics) and would be empty for a class graded only through the weighted gradebook. The export students and the adviser see is the component-local one in WeightedGradebook.tsx (Student, Q1–Q4, Final, Remarks). Either retire the lib helper or point it at computeAllQuarters so docs and code agree.' },
+    { sev: 'watch', t: 'A public class get now exposes more than name + teacher', p: '<code>allow get: if true</code> was justified when the class doc held name + teacher name. The same doc now carries quizzes (with correct answers), missions, announcements and the grading schema. Anyone who knows (or guesses) a 6-char code can read a quiz\'s answer key without an account. Consider splitting authored content into a signed-in-only subcollection or a second doc.' },
+    { sev: 'watch', t: 'Accepting a student into a second class leaves the first roster entry', p: 'acceptJoinRequest overwrites users.classId/className but never deletes the old classes/{old}/roster/{uid}. A transferred student stays on the old leaderboard and old teacher fan-ins. removeStudentFromClass also leaves schoolId on the student.' },
+    { sev: 'watch', t: 'Rosters are unreadable to school admins and the super admin', p: 'roster read is owner / class teacher / classmate only. The school console works around it by querying users by schoolId, and Data & Backups does not export rosters (D5 is rebuilt from users.classId if needed). Fine by design, but a restore cannot recreate roster entries.' },
+    { sev: 'watch', t: 'Any signed-in user can list invite emails', p: 'schoolAdminInvites and teacherInvites are <code>read: if signedIn()</code> so every student can enumerate provisioned staff emails. Narrow to <code>request.auth.token.email == email || isAdmin() || isSchoolAdmin()</code>.' },
+    { sev: 'gap', t: 'Students cannot see their weighted quarterly grade', p: '/app renders only the legacy <code>grades</code>/<code>mastery</code> map; it never reads <code>weightedScores</code> or <code>classes.grading</code>. The teacher and school admin see Q1 = 91; Ana sees nothing. FLOW.md G18 and the demo script claim otherwise. Fix: run computeAllQuarters on the Bench (step 16).' },
+    { sev: 'ok', t: 'Grades are never stored, so teacher and school views cannot drift', p: 'Both consoles run computeAllQuarters over classes.grading × users.weightedScores. A partially graded quarter counts only scored items (PS over the scored items\' highest-possible), so an un-entered cell is not a zero.' },
+    { sev: 'ok', t: 'Enrolment is atomic and privileged actions are audited', p: 'acceptJoinRequest is a single writeBatch; createTeacherAccount writes the invite first so the secondary-app profile write passes; every school / user / backup mutation appends to an audit log that no role can edit. Audit entries by the super admin carry schoolId null and are therefore invisible to school admins (step 18).' },
+    { sev: 'ok', t: 'Every AI feature degrades to a keyless rule-based path', p: 'aiClassInsights (teacher Gradebook and school Analytics) sends only aggregates to Gemini and falls back to rules without a key; nothing from these calls is stored. The simulation shows it as an external entity (E3) with no store writes.' },
+  ];
+  function renderFindings() {
+    $('#findings').innerHTML = FINDINGS.map(f => `<div class="finding"><span class="sev ${f.sev}">${f.sev === 'gap' ? 'Gap' : f.sev === 'watch' ? 'Watch' : 'Holds'}</span><div><h3>${f.t}</h3><p>${f.p}</p></div></div>`).join('');
+  }
+
+  // ───────────────────────── wiring ─────────────────────────
+  function go(i) { idx = Math.max(0, Math.min(STEPS.length - 1, i)); renderStep(); }
+  $('#prev').addEventListener('click', () => go(idx - 1));
+  $('#next').addEventListener('click', () => go(idx + 1));
+  $('#reset').addEventListener('click', () => { stopPlay(); go(0); });
+  function stopPlay() { playing = false; clearInterval(timer); $('#play').textContent = '▶ Play'; $('#play').setAttribute('aria-pressed', 'false'); }
+  $('#play').addEventListener('click', () => {
+    if (playing) return stopPlay();
+    playing = true; $('#play').textContent = '❚❚ Pause'; $('#play').setAttribute('aria-pressed', 'true');
+    timer = setInterval(() => { if (idx >= STEPS.length - 1) return stopPlay(); go(idx + 1); }, 3200);
+  });
+  timelineEl.addEventListener('click', e => { const b = e.target.closest('.tl-dot'); if (b) { stopPlay(); go(+b.dataset.i); } });
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea, button')) return;
+    if (e.key === 'ArrowRight') { stopPlay(); go(idx + 1); }
+    if (e.key === 'ArrowLeft') { stopPlay(); go(idx - 1); }
+    if (e.key === ' ') { e.preventDefault(); $('#play').click(); }
+  });
+  document.querySelectorAll('.an-tab').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.an-tab').forEach(x => { x.classList.toggle('cur', x === b); x.setAttribute('aria-selected', x === b); });
+    document.querySelectorAll('.an-panel').forEach(p => p.hidden = p.id !== 'panel-' + b.dataset.panel);
+  }));
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => drawArrows(STEPS[idx]), 80); });
+
+  renderProbes(); renderMatrix(); renderFindings();
+  go(0);
+})();
+</script>
+
+</body>
+</html>

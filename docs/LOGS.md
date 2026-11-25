@@ -1732,3 +1732,70 @@ shell around a concept from the product's world (the registrar's ledger):
 - DESIGN_DIRECTION addendum records the ledger-shell precedent.
 
 tsc + eslint + build clean.
+
+## 2026-11-25 (Wednesday) — data-flow simulation + readiness guide (docs only, no code changes)
+
+Owner asked to simulate how data flows between the four user levels, as an
+interactive page, then for a guide to what is still left on the system.
+
+- **`docs/DATA_FLOW_SIMULATOR.html`** (standalone, double-click to open; also
+  published as a private claude.ai artifact). 19 scripted steps — super-admin
+  bootstrap → school + admin → teacher provisioning (auto class) → quiz/mission/
+  bulletin → student join requests → accept → school admin sees 0 students →
+  schoolId self-heal → practice + roster sync → quiz results → DepEd gradebook
+  (computed, not stored) → CSV → school oversight → audit + backup. Each step
+  shows the acting role, the stores read/written (D1–D16), the exact
+  `firestore.rules` clause that admits the write, the resulting documents with
+  changed keys highlighted, and a "verify in the running app" checklist. Plus
+  14 boundary probes traced clause by clause, a role × store access matrix,
+  and 11 findings.
+- **Findings surfaced by the simulation** (not yet actioned — tracked in the
+  guide below): `config/{docId}` still world-writable (launch blocker, repeat
+  of the 2026-10-28 audit); accepted students invisible to the school admin
+  until their next sign-in (teacher can't write `schoolId`; fix: stamp it in
+  `requestToJoinClass`); `syncRosterStats` only fires from `recordTrial`/
+  `recordDuel` so leaderboard streak/compounds/aurum lag; `buildClassGradesCsv`
+  exports the legacy 5-topic grades while the real export is component-local
+  in `WeightedGradebook.tsx` (FLOW/DATA_INVENTORY still describe the helper);
+  the public `classes` get now exposes quiz answer keys + grading schema;
+  transfers leave the old roster entry; invites are listable by any signed-in
+  user; rosters unreadable to school/super admins (and absent from backups).
+- **`docs/SYSTEM_READINESS_GUIDE.html`** (standalone). Tiered to-do with
+  persistent ticks: Tier 0 launch blockers (config rule, rules deploy parity,
+  key rotation, ID/selfie consent + retention, `firestore.indexes.json`),
+  Tier 1 data-correctness fixes above, Tier 2 open decisions (adviser items
+  12/13/17, Option B missions, Arcade benched), Tier 3 defense prep (demo
+  rehearsal, phone pass, DFD/ERD, glossary + manual, test-case table, doc
+  refresh), Tier 4 roadmap (SCOPE "next"). Includes a verification run-sheet.
+- Scratch Node simulation harness started earlier in the session was deleted
+  before any commit (owner chose the artifact route).
+
+No source files touched; tsc/build not run (docs only).
+- **`docs/FEATURE_AUDIT.html`** (standalone, same day). Feature/module view per
+  user level: 26 hub modules + 5 benched Arcade routes, 10 teacher sections,
+  6 school tabs, 8 admin sections, public pages; each with what it does and
+  what is thin/missing vs STUDENT-REQUIREMENTS, teacher_features_v3,
+  PHET_FEATURES and FEATURE_BRAINSTORM; spec-coverage tables; a 12-item
+  feature build list. Headline product gaps: **students never see the DepEd
+  weighted grade** (`/app` reads only legacy `grades`/`mastery`); Quiz Builder
+  is MCQ-only vs the spec's three interactive types, and `assignmentResults`
+  stores score/outOf only (no per-question review); no due dates; one badge
+  ever awarded; Molecule Shapes view-only (no bonding workspace); scavenger
+  missions not teacher-configurable; Option B unbuilt; 2/12 AR targets.
+- **Correction to the simulator** (both copies): step 16 previously claimed the
+  student sees Q1 = 91 on `/app`; corrected to the actual behaviour and a new
+  GAP finding added. FLOW.md G18 / DATA_INVENTORY (titration AI grading) still
+  carry the stale claims — fix with the code change.
+- `docs/screenshots/` — 15 viewport captures (1440×900, dark) taken with
+  Playwright against the local dev server: landing ×3 (`/`, `/about`, `/login`),
+  student ×3 (`/app`, `/periodic-table`, `/molecules`), teacher ×3 (Overview,
+  Gradebook, Quiz Builder), school admin ×3 (Overview, Teachers, Analytics),
+  super admin ×3 (Overview, Schools, Audit log). Used the seeded test accounts
+  from `docs/TEST_ACCOUNTS.md`; a throwaway student
+  `screenshot.student@alchemix.test` (`Password123!`) was created in the live
+  Auth project for the student shots — delete from Admin → Users when done.
+- Dev-env note: `node_modules` on this PC was copied from macOS; added the
+  win32 native bindings (`@rolldown/binding-win32-x64-msvc`,
+  `lightningcss-win32-x64-msvc`, `@tailwindcss/oxide-win32-x64-msvc`) with
+  `npm install --no-save` so `vite dev` starts. `npm run dev` itself fails
+  (`vite` not on PATH via npm shim) — run `node node_modules/vite/bin/vite.js dev`.

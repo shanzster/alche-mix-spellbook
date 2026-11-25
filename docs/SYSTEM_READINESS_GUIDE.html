@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlcheMix Readiness Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Cinzel:wght@600&display=swap">
+<style>
+/* Layout: a work order. Status strip on top, then tiered checklists with
+   persistent ticks, a manuscript list, and a verification run-sheet. */
+:root {
+  --bg: #f3f4f7; --paper: #ffffff; --paper-2: #eaecf2; --ink: #15192b; --ink-2: #4a5068; --ink-3: #7c829a;
+  --line: #d6d9e3; --navy: #1b2340; --navy-ink: #e9ecf6; --gold: #b8892b; --gold-soft: rgba(184,137,43,.14);
+  --teal: #1f8a7e; --teal-soft: rgba(31,138,126,.14); --ok: #2f8f5b; --ok-soft: rgba(47,143,91,.14);
+  --deny: #c0443f; --deny-soft: rgba(192,68,63,.14); --warn: #b7791f; --warn-soft: rgba(183,121,31,.16);
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-display: "Cinzel", "Times New Roman", serif; --r: 6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0; --ink-3: #7f87a3;
+    --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a; --gold-soft: rgba(216,171,74,.16);
+    --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16); --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16);
+    --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16); --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0; --ink-3: #7f87a3;
+  --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a; --gold-soft: rgba(216,171,74,.16);
+  --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16); --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16);
+  --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16); --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.5; padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 12.5px; background: var(--paper-2); padding: 1px 5px; border-radius: 4px; }
+pre { font-family: var(--font-mono); font-size: 12.5px; background: var(--navy); color: var(--navy-ink); padding: 10px 12px; border-radius: var(--r); overflow-x: auto; margin: 8px 0 0; }
+a { color: var(--teal); }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.hdr { padding-block: 24px 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
+.hdr h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: .02em; }
+.hdr .sub { color: var(--ink-2); max-width: 70ch; margin-top: 4px; }
+.hdr .meta { color: var(--ink-3); font-size: 12px; text-align: right; }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); gap: 1px; }
+.cell { background: var(--paper); padding: 12px 14px; min-width: 0; }
+.cell .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.cell .big { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.cell .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+.cell .bar { height: 5px; background: var(--paper-2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.cell .bar i { display: block; height: 100%; background: var(--gold); width: 0; transition: width .3s; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--paper); border-radius: var(--r); padding: 6px 11px; font-weight: 500; font-size: 13px; }
+.btn.on { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.toolbar .hint { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.tier-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.tier-h h2 { font-size: 17px; font-weight: 600; }
+.tier-h .when { font-size: 12px; color: var(--ink-3); }
+.tier-h .prog { margin-left: auto; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tier-why { color: var(--ink-2); margin: 6px 0 0; max-width: 78ch; }
+.items { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.item { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 12px 12px; display: grid; grid-template-columns: 22px 1fr; gap: 4px 12px; background: var(--paper); }
+.item.done { opacity: .62; }
+.item.done .t { text-decoration: line-through; }
+.item input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--gold); }
+.item .t { font-weight: 600; font-size: 14.5px; }
+.item .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tag { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--paper-2); }
+.tag.code { border-color: var(--teal); color: var(--teal); background: var(--teal-soft); }
+.tag.deploy { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+.tag.adviser { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+.tag.manuscript { border-color: var(--ink-3); }
+.tag.decide { border-color: var(--deny); color: var(--deny); background: var(--deny-soft); }
+.tag.eff { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.item p { margin: 6px 0 0; color: var(--ink-2); max-width: 80ch; }
+.item .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-top: 10px; }
+.item ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); }
+.item li { margin: 2px 0; }
+.item details { margin-top: 8px; }
+.item summary { cursor: pointer; color: var(--teal); font-size: 13px; font-weight: 500; }
+.holds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+.hold { border-left: 3px solid var(--ok); background: var(--paper-2); padding: 8px 12px; border-radius: 0 var(--r) var(--r) 0; font-size: 13px; }
+.hold b { display: block; color: var(--ink); }
+.hold span { color: var(--ink-2); }
+.run { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.run .step { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.run .step h3 { font-size: 14px; font-weight: 600; }
+.run .step p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+.foot { color: var(--ink-3); font-size: 12px; }
+@media (max-width: 700px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hdr .meta { text-align: left; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>AlcheMix Readiness Guide</h1>
+      <p class="sub">What is left to do on the system, in the order it should happen. Ticks save in this browser. Companion to <code>docs/DATA_FLOW_SIMULATOR.html</code>.</p>
+    </div>
+    <div class="meta">State as of 2026-11-25 · defense expected December 2026<br>Sources: ADVISER_FEEDBACK/RESPONSES, SCOPE, UPDATED_SCOPE, LOGS (audit 2026-10-28), the data-flow simulation</div>
+  </header>
+
+  <section class="strip" id="strip"></section>
+
+  <div class="toolbar">
+    <button class="btn on" data-f="all">All items</button>
+    <button class="btn" data-f="open">Open only</button>
+    <button class="btn" data-f="done">Done only</button>
+    <button class="btn" id="clear">Clear ticks</button>
+    <span class="hint">Tags: who does it · S/M/L = effort (hours / a day / several days)</span>
+  </div>
+
+  <section class="card">
+    <div class="tier-h"><h2>What already holds</h2><span class="when">verified against the code and the adviser response sheet</span></div>
+    <p class="tier-why">The core loop is built and wired. These are the things you can state plainly in the defense without hedging.</p>
+    <div class="holds">
+      <div class="hold"><b>Adviser P0 items 1–7: done</b><span>IUPAC table + toggle, element data, regenerable/expiring class codes, educator console with remove/archive, Back/Home.</span></div>
+      <div class="hold"><b>Four roles, multi-tenant by school</b><span>Super admin → school admin → teacher → student, with rules enforced at the document level (see the simulator's probes).</span></div>
+      <div class="hold"><b>Full data loop</b><span>Provision → class code → request/accept → learn → assign → answer → DepEd weighted grade (computed, never stored) → CSV.</span></div>
+      <div class="hold"><b>Accountability</b><span>Append-only audit log no role can edit; immutable backup snapshots; teacher-only grade keys.</span></div>
+      <div class="hold"><b>Keyless AI fallbacks</b><span>Every Gemini feature degrades to a rule-based path; keys stay server-side.</span></div>
+      <div class="hold"><b>Living documentation</b><span>FLOW, DATA_INVENTORY (D1–D16), SCHOOL_MULTITENANCY, LOGS, DESIGN_DIRECTION, GLOSSARY, SIMULATION_GUIDE.</span></div>
+    </div>
+  </section>
+
+  <div id="tiers"></div>
+
+  <section class="card">
+    <div class="tier-h"><h2>Verification run-sheet</h2><span class="when">run before every demo build</span></div>
+    <div class="run">
+      <div class="step"><h3>1 · Code health</h3><p>Both must be clean before any work is called done (CLAUDE.md rule).</p><pre>npx tsc --noEmit
+npm run build</pre></div>
+      <div class="step"><h3>2 · Rules and indexes live</h3><p>Rule edits do nothing until deployed. Check the Firebase console Rules tab afterwards.</p><pre>firebase deploy --only firestore:rules
+firebase deploy --only firestore:indexes</pre></div>
+      <div class="step"><h3>3 · The data-flow walk</h3><p>Follow <code>docs/SIMULATION_GUIDE.md</code> with two browser windows (teacher + student) and tick the "Verify in the running app" lists in the simulator.</p><pre>npm run dev   →  http://localhost:8080</pre></div>
+      <div class="step"><h3>4 · Phone pass over HTTPS</h3><p>Scanner, Scavenger and Identifier need a real camera. Use the deployed hosting URL on a phone; these cannot be verified on the laptop.</p></div>
+    </div>
+  </section>
+
+  <p class="foot">Effort letters are estimates for one developer who knows the codebase. Anything marked DECIDE needs the owner's call (or the adviser's) before code is written.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const TIERS = [
+    {
+      id: 't0', name: 'Tier 0 · Launch blockers', when: 'before any student or outside reviewer touches the live app',
+      why: 'All four were flagged in the 2026-10-28 data-handling audit (LOGS.md) and are still open in the repo today. None is large; each is embarrassing if found during the defense.',
+      items: [
+        { t: 'Close the world-writable config rule', tags: ['code', 'deploy', 'S'],
+          p: '<code>firestore.rules</code> line 151 still reads <code>allow write: if true;</code> for <code>config/{docId}</code>. Anyone, signed out, can hide or show student modules for everyone.',
+          how: ['Change to <code>allow write: if isAdmin();</code> (read stays public: the nav needs it pre-auth).', 'Make the <code>/modules</code> Curator require the super-admin sign-in, since it currently relies on the open write.', 'Deploy rules, then try a signed-out write in the Firebase console Rules playground: it must be denied.'] },
+        { t: 'Confirm the deployed rules match the repo', tags: ['deploy', 'S'],
+          p: 'Several rule blocks (auditLog, backups, teacherInvites, the teacher hasOnly list) were added over October and November. LOGS notes the repo "may not match live". If they are not deployed, the audit log, Data &amp; Backups and user delete silently fail.',
+          how: ['Run <code>firebase deploy --only firestore:rules</code> from the repo.', 'Open Firebase console → Firestore → Rules and confirm the <code>match /auditLog</code> and <code>match /backups</code> blocks are present.', 'Smoke test: as super admin, take a snapshot in Data &amp; Backups and see it listed.'] },
+        { t: 'Rotate the Gemini, Brevo and Cloudinary keys', tags: ['deploy', 'S'],
+          p: 'The current keys were pasted through chat and documented as needing rotation before public use. <code>.env</code> has real values for all three right now.',
+          how: ['Create new keys in Google AI Studio, Brevo and Cloudinary; revoke the old ones.', 'Update <code>.env</code> locally and the hosting environment (Cloudflare / Firebase hosting secrets).', 'Confirm <code>.env</code> is git-ignored (<code>.env.example</code> says it is) and never committed: <code>git log --all -- .env</code> should be empty.'] },
+        { t: 'Add consent and retention for teacher ID + selfie images', tags: ['code', 'manuscript', 'M'],
+          p: '<code>verifications/{uid}</code> stores a government ID and a selfie inline. There is no consent text on the capture screen and no stated retention or deletion path. This is the one place the app holds sensitive personal data under RA 10173.',
+          how: ['Add a consent notice to <code>TeacherVerification</code> stating what is captured, why, who can see it (super admin + own school admin) and how long it is kept.', 'Give the super admin a "Delete verification images" action once a teacher is approved (the rule <code>allow delete: if isAdmin()</code> already permits it).', 'Write the same statement into the manuscript\'s data-privacy section.'] },
+        { t: 'Ship a firestore.indexes.json and verify the school-admin queries in production', tags: ['code', 'deploy', 'S'],
+          p: 'There is no <code>firestore.indexes.json</code> in the repo. <code>useSchoolAuditLog</code> over-fetches 500 docs and sorts client-side because it lacks a composite index (TODO in <code>src/lib/audit.ts</code>). The two-equality queries (schoolId + role) should merge single-field indexes, but that has never been confirmed on the live project.',
+          how: ['Add <code>firestore.indexes.json</code> with <code>auditLog (schoolId ASC, at DESC)</code>, reference it in <code>firebase.json</code>, deploy.', 'Switch <code>useSchoolAuditLog</code> to <code>where + orderBy + limit</code> once the index exists.', 'Sign in as the school admin on the deployed build and open Teachers, Students and the Data access card; any missing-index error links to the fix.'] },
+      ]
+    },
+    {
+      id: 't1', name: 'Tier 1 · Data-correctness fixes from the simulation', when: 'before the defense demo, so the live walkthrough matches the story',
+      why: 'These are the behaviours the data-flow simulator exposed. Each is small, but two of them (schoolId lag, leaderboard lag) will visibly contradict what you say on stage.',
+      items: [
+        { t: 'Stamp schoolId at request time so students appear to the school admin immediately', tags: ['code', 'S'],
+          p: 'The teacher cannot write a student\'s <code>schoolId</code> (not in the teacher hasOnly list), so students are invisible in <code>/school</code> → Students until their next sign-in self-heal. In a demo: accept two students, show zero.',
+          how: ['In <code>requestToJoinClass()</code> (src/lib/teacher.ts) include <code>schoolId: cls.schoolId</code> in the student\'s own <code>updateDoc</code>; the owner rule already allows it.', 'Keep the <code>ensureUserProfile</code> self-heal as a backstop for existing accounts.', 'Verify: accept a request, refresh the school admin\'s Students tab, the student is there.'] },
+        { t: 'Re-sync roster stats after starters, compounds, card scans and aurum grants', tags: ['code', 'S'],
+          p: '<code>syncRosterStats</code> is called only from <code>recordTrial</code> and <code>recordDuel</code>. Streak, compounds and aurum on <code>/leaderboard</code> go stale until the next trial.',
+          how: ['Export <code>syncRosterStats</code> and call it at the end of <code>recordStarterRun</code>, <code>recordCompound</code>, <code>registerForged</code>, <code>scanCard</code> and <code>earnAurum</code> (src/lib/profile.ts).', 'Verify: brew the Daily Starters, open /leaderboard, streak shows 1 without a trial.'] },
+        { t: 'Clean up class transfers and removals', tags: ['code', 'S'],
+          p: '<code>acceptJoinRequest</code> overwrites <code>classId</code> but leaves the old roster entry; <code>removeStudentFromClass</code> leaves <code>schoolId</code>. A transferred student stays on the old leaderboard and old teacher fan-ins.',
+          how: ['In the accept batch, if the student already has a <code>classId</code>, delete <code>classes/{old}/roster/{uid}</code> (the accepting teacher may not own the old class; handle the denial best-effort or route through the student\'s next sign-in).', 'In <code>removeStudentFromClass</code>, also clear <code>schoolId</code> via the student\'s next self-heal or a rule tweak.'] },
+        { t: 'Stop exposing quiz answer keys through the public class get', tags: ['code', 'deploy', 'decide', 'M'],
+          p: '<code>allow get: if true</code> on <code>classes</code> was fine when the doc held name + teacher. It now carries quizzes with correct answers, missions, announcements and the grading schema. Anyone with (or guessing) a 6-char code reads the answer key without an account.',
+          how: ['Option A: move <code>quizzes</code>, <code>missions</code>, <code>announcements</code>, <code>grading</code> to <code>classes/{id}/content/main</code> with <code>allow get: if signedIn()</code>; update <code>upsertClassArrayItem</code>, <code>useClassAssignments</code>, <code>useGradingConfig</code>, <code>useSchoolClasses</code>.', 'Option B: accept the risk for the thesis build and record the decision in DATA_INVENTORY D4.', 'Either way, document it; the adviser may ask how students are kept from cheating.'] },
+        { t: 'Narrow who can read invite emails', tags: ['code', 'deploy', 'S'],
+          p: '<code>schoolAdminInvites</code> and <code>teacherInvites</code> are <code>read: if signedIn()</code>, so any student can list every provisioned staff email.',
+          how: ['Change both to <code>allow get: if signedIn() &amp;&amp; (request.auth.token.email == email || isAdmin() || isSchoolAdmin());</code> and <code>allow list: if isAdmin() || isSchoolAdmin();</code>.', 'Verify <code>ensureUserProfile</code> still resolves invites on first sign-in (it reads by the signed-in email, so it should).'] },
+        { t: 'Retire or redirect the legacy CSV helper', tags: ['code', 'S'],
+          p: '<code>buildClassGradesCsv()</code> in src/lib/teacher.ts exports the legacy 5-topic <code>grades/mastery</code>, which the weighted gradebook never writes. The export the adviser sees is component-local in <code>WeightedGradebook.tsx</code>. FLOW.md and DATA_INVENTORY still describe the old helper as the export.',
+          how: ['Either delete <code>buildClassGradesCsv</code>/<code>getStudentGrades</code>/<code>setStudentGrade</code> and the legacy <code>grades</code>/<code>mastery</code> keys, or point the helper at <code>computeAllQuarters</code>.', 'Update FLOW.md §1 G18 and DATA_INVENTORY §1.5 in the same commit.'] },
+        { t: 'Record the known honest limits in one place', tags: ['manuscript', 'S'],
+          p: 'No cascade on school/user/class delete; duel payout dedupe is localStorage-only (Arcade is hidden, so low risk); rosters are unreadable to school/super admins and are not in backups; Auth accounts cannot be deleted from the client.',
+          how: ['Add a "Known limits" section to UPDATED_SCOPE §2.4 (some are already there) and to the manuscript\'s limitations chapter so a panel question has a ready answer.'] },
+      ]
+    },
+    {
+      id: 't2', name: 'Tier 2 · Open decisions with the adviser and owner', when: 'next consultation; nothing here should be built blind',
+      why: 'ADVISER_RESPONSES lists three items that need her confirmation, and the owner chose a mission model (Option B) that is not built. Each changes a visible surface, so settle them before polishing.',
+      items: [
+        { t: 'Item 12 · what the category filter on /elements should become', tags: ['adviser', 'decide'],
+          p: 'She said "Ayusin mo yan. Hindi ko gusto" without specifying an alternative. Labels were enlarged and the tier filter removed; the redesign is unconfirmed.',
+          how: ['Bring two mock options to the consultation (dropdown vs. colour-chip row) and let her pick.'] },
+        { t: 'Item 13 · which screen\'s typeface was "hard to read"', tags: ['adviser', 'decide'],
+          p: 'The transcript at [29:27] does not name a real typeface. Do not change fonts until she points at the screen.',
+          how: ['Show her the three voices (blackletter display, Crimson Pro serif, system sans) on the actual pages and ask which one.'] },
+        { t: 'Item 17 · confirm number entry in the Atomic Builder was wanted', tags: ['adviser'],
+          p: 'Implemented as a request; flag if she only meant it as an observation.',
+          how: ['One sentence in the consultation; remove the input if she prefers steppers only.'] },
+        { t: 'Option B missions: lock a trial until assigned, write the trial score back to the teacher', tags: ['decide', 'code', 'L'],
+          p: 'Owner-chosen on 2026-10-14, not built. It touches the trial experience across roughly 15 module routes and changes the "guide, don\'t gate" principle for assigned work. LOGS says to sequence it after the presentation to keep the demo stable.',
+          how: ['Decide: build before the defense, or present the current mission model (checklist proven by practice counters) and list Option B as future work.', 'If building: a <code>lockedTrials[]</code> on the mission, a <code>RequireAssignment</code> wrapper around trial screens, and <code>assignmentResults[missionId]</code> written from <code>recordTrial</code>.'] },
+        { t: 'Arcade: keep benched or show Class Duels in the defense', tags: ['decide', 'S'],
+          p: '<code>ARCADE_HIDDEN = true</code> in StudentShell.tsx hides duels, placement trials, Hall of Records and the Emporium. All are built and reachable by URL. The owner\'s reason was "not too gamified".',
+          how: ['If you show it, fix the duel payout dedupe first (Tier 1, limits). If not, remove the Arcade from the manuscript\'s feature list or mark it as benched.'] },
+      ]
+    },
+    {
+      id: 't3', name: 'Tier 3 · Defense preparation', when: 'the two weeks before the date',
+      why: 'The system is demoable today. These make the demo smooth and the manuscript complete.',
+      items: [
+        { t: 'Rehearse SIMULATION_GUIDE.md end to end on the deployed build', tags: ['deploy', 'M'],
+          p: 'Two windows (teacher + student), the three seeded accounts, and a student created live. Use the simulator\'s "Verify in the running app" ticks as the checklist.',
+          how: ['Pre-create the demo student if the Brevo code step is risky on the day, or run no-email dev mode (TEST_ACCOUNTS.md).', 'Time it: the adviser\'s script is about 10 minutes.'] },
+        { t: 'Phone pass for the capture companion', tags: ['deploy', 'S'],
+          p: 'Scanner (MindAR), Scavenger (COCO-SSD + Gemini) and Identifier only work with a real camera over HTTPS. Only 2 of 12 cards have compiled AR targets (blocked on artwork).',
+          how: ['Open the hosting URL on a phone; scan both compiled cards; run one scavenger find; confirm evidence reaches the teacher inbox.', 'Have the printed cards ready; the AR story is in JERLYN_REVIEWER.md.'] },
+        { t: 'Draw the DFD and ERD from DATA_INVENTORY', tags: ['manuscript', 'M'],
+          p: 'DATA_INVENTORY §4–§5 give the exact entities, cardinalities and Level-1 processes; the simulator shows the flows per role. Keep the D-ids on the diagrams so they cross-reference.',
+          how: ['Context level: E1/E2/E2b/E2c ↔ AlcheMix ↔ E3 Gemini, E4 camera, E5 Firebase, E7 Brevo, E8 Cloudinary.', 'Level 1: Identity &amp; Verification · Learning Modules · Capture Companion · Arcade · Teacher Console · School Console · AI Services · Offline Shell.', 'ERD: User, Class, RosterEntry, Duel, Verification, Evidence, School, plus the embedded weak entities called out in §4.'] },
+        { t: 'Glossary appendix and user manual', tags: ['manuscript', 'M'],
+          p: 'The adviser asked for every invented word with its meaning in the appendices (done in docs/GLOSSARY.md and /lexicon) and told you to write the user manual only once everything is final.',
+          how: ['Freeze features at the end of Tier 1, then write the manual from SIMULATION_GUIDE + UPDATED_SCOPE role sections.', 'Export the glossary table from docs/GLOSSARY.md.'] },
+        { t: 'Test-case table for the manuscript', tags: ['manuscript', 'S'],
+          p: 'Each simulator step\'s "Verify in the running app" list is already a test case with an expected result; the 14 boundary probes are the security test cases.',
+          how: ['Copy them into a table: ID, role, action, expected, actual, pass/fail, date. Run them once on the deployed build and fill "actual".'] },
+        { t: 'Refresh the living docs after Tier 0–1', tags: ['manuscript', 'S'],
+          p: 'FLOW.md and DATA_INVENTORY say "last verified 2026-11-11"; the CSV path and schoolId stamping will change.',
+          how: ['Update FLOW §1 C8 and G18, DATA_INVENTORY §1.5 and D4/D10 notes, and append a dated LOGS.md entry (CLAUDE.md rule).'] },
+      ]
+    },
+    {
+      id: 't4', name: 'Tier 4 · Roadmap after the defense', when: 'SCOPE.md "In scope — next", in the owner\'s priority order',
+      why: 'Listed so the manuscript\'s future-work section matches the scope contract. None of these should start before Tiers 0–3 are clear.',
+      items: [
+        { t: 'Battles v3: live duels + card trading with teacher approval', tags: ['code', 'L'], p: 'Builds on the existing <code>duels/{id}</code> engine and the Arcade.' },
+        { t: 'More AR targets (10 of 12 cards uncompiled)', tags: ['code', 'S'], p: 'Pipeline is ready (<code>npm run compile:ar</code>); blocked on card artwork assets.' },
+        { t: 'Live class quiz mode (teacher-hosted, Kahoot style)', tags: ['code', 'L'], p: 'Over the existing curriculum question bank; per-question class accuracy live.' },
+        { t: 'Scaffolding levels per activity and richer study pages for the ~98 non-RICH elements', tags: ['code', 'L'], p: 'LabXchange\'s 1/2/3 prompt-detail pattern.' },
+        { t: 'Aurum consumables (hint scrolls) in the Emporium', tags: ['code', 'M'], p: 'The shop sells cosmetics only today.' },
+        { t: 'Auto-email invites through Brevo', tags: ['code', 'S'], p: 'Brevo is wired for sign-up codes; teacher/school-admin credentials are still shared out-of-band.' },
+      ]
+    },
+  ];
+
+  const TAGNAME = { code: 'Code', deploy: 'Deploy', adviser: 'Adviser', manuscript: 'Manuscript', decide: 'Decide', S: 'S', M: 'M', L: 'L' };
+  const KEY = 'alchemix-readiness-ticks';
+  let ticks = {}; try { ticks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  let filter = 'all';
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ticks)); } catch (e) {} };
+  const esc = s => String(s).replace(/&(?!amp;|lt;|gt;|quot;)/g, '&amp;');
+
+  function render() {
+    const tiersEl = document.getElementById('tiers');
+    tiersEl.innerHTML = TIERS.map(t => {
+      const done = t.items.filter((_, i) => ticks[`${t.id}-${i}`]).length;
+      const rows = t.items.map((it, i) => {
+        const id = `${t.id}-${i}`, isDone = !!ticks[id];
+        if ((filter === 'open' && isDone) || (filter === 'done' && !isDone)) return '';
+        const tags = it.tags.map(tag => `<span class="tag ${/^[SML]$/.test(tag) ? 'eff' : tag}">${TAGNAME[tag] || tag}</span>`).join('');
+        const how = it.how ? `<details><summary>How and how to verify</summary><ul>${it.how.map(h => `<li>${h}</li>`).join('')}</ul></details>` : '';
+        return `<li class="item ${isDone ? 'done' : ''}"><input type="checkbox" id="${id}" ${isDone ? 'checked' : ''} aria-label="Done: ${esc(it.t).replace(/"/g, '&quot;')}"><div><label class="t" for="${id}">${it.t}</label><div class="tags">${tags}</div><p>${it.p}</p>${how}</div></li>`;
+      }).join('');
+      return `<section class="card" style="margin-bottom:16px"><div class="tier-h"><h2>${t.name}</h2><span class="when">${t.when}</span><span class="prog">${done} / ${t.items.length} done</span></div><p class="tier-why">${t.why}</p><ul class="items">${rows || '<li class="item" style="grid-template-columns:1fr;color:var(--ink-3)">Nothing to show under this filter.</li>'}</ul></section>`;
+    }).join('');
+    tiersEl.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => { if (cb.checked) ticks[cb.id] = true; else delete ticks[cb.id]; save(); render(); }));
+
+    const total = TIERS.reduce((s, t) => s + t.items.length, 0);
+    const doneAll = Object.keys(ticks).filter(k => TIERS.some(t => k.startsWith(t.id + '-'))).length;
+    const blockers = TIERS[0].items.length, blockersDone = TIERS[0].items.filter((_, i) => ticks[`t0-${i}`]).length;
+    const decide = TIERS.flatMap(t => t.items.map((it, i) => ({ it, id: `${t.id}-${i}` }))).filter(x => x.it.tags.includes('decide'));
+    const decideOpen = decide.filter(x => !ticks[x.id]).length;
+    const pct = v => Math.round(v * 100);
+    document.getElementById('strip').innerHTML = `
+      <div class="cell"><div class="lbl">Overall</div><div class="big">${doneAll} <small>/ ${total} items</small></div><div class="bar"><i style="width:${pct(doneAll / total)}%"></i></div></div>
+      <div class="cell"><div class="lbl">Launch blockers (Tier 0)</div><div class="big">${blockersDone} <small>/ ${blockers} closed</small></div><div class="bar"><i style="width:${pct(blockersDone / blockers)}%;background:${blockersDone === blockers ? 'var(--ok)' : 'var(--deny)'}"></i></div></div>
+      <div class="cell"><div class="lbl">Decisions pending</div><div class="big">${decideOpen} <small>/ ${decide.length}</small></div><div class="bar"><i style="width:${pct(1 - decideOpen / decide.length)}%;background:var(--warn)"></i></div></div>
+      <div class="cell"><div class="lbl">Adviser P0 · P1 · P2</div><div class="big">7 / 7 <small>· 7 of 9 · 3 of 3</small></div><div class="bar"><i style="width:${pct(17 / 19)}%;background:var(--ok)"></i></div></div>`;
+  }
+  document.querySelectorAll('.toolbar [data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; document.querySelectorAll('.toolbar [data-f]').forEach(x => x.classList.toggle('on', x === b)); render(); }));
+  document.getElementById('clear').addEventListener('click', () => { ticks = {}; save(); render(); });
+  render();
+})();
+</script>
+</body>
+</html>

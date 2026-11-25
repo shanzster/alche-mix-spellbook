@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlcheMix Feature Audit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Cinzel:wght@600&display=swap">
+<style>
+/* Layout: a ledger of features. Coverage strip, level tabs, one table per level,
+   then spec-coverage tables and the build list. */
+:root {
+  --bg: #f3f4f7; --paper: #ffffff; --paper-2: #eaecf2; --ink: #15192b; --ink-2: #4a5068; --ink-3: #7c829a;
+  --line: #d6d9e3; --navy: #1b2340; --navy-ink: #e9ecf6; --gold: #b8892b; --gold-soft: rgba(184,137,43,.14);
+  --teal: #1f8a7e; --teal-soft: rgba(31,138,126,.14); --ok: #2f8f5b; --ok-soft: rgba(47,143,91,.14);
+  --deny: #c0443f; --deny-soft: rgba(192,68,63,.14); --warn: #b7791f; --warn-soft: rgba(183,121,31,.16);
+  --violet: #6b5bb5; --violet-soft: rgba(107,91,181,.14);
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-display: "Cinzel", "Times New Roman", serif; --r: 6px; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0; --ink-3: #7f87a3;
+    --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a; --gold-soft: rgba(216,171,74,.16);
+    --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16); --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16);
+    --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16); --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18);
+    --violet: #a89af0; --violet-soft: rgba(168,154,240,.16); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1424; --paper: #161c30; --paper-2: #1d243b; --ink: #e8ebf5; --ink-2: #b4bad0; --ink-3: #7f87a3;
+  --line: #2a3350; --navy: #0b1020; --navy-ink: #e9ecf6; --gold: #d8ab4a; --gold-soft: rgba(216,171,74,.16);
+  --teal: #4cc2b3; --teal-soft: rgba(76,194,179,.16); --ok: #5cc48a; --ok-soft: rgba(92,196,138,.16);
+  --deny: #ef7b76; --deny-soft: rgba(239,123,118,.16); --warn: #e0a84a; --warn-soft: rgba(224,168,74,.18);
+  --violet: #a89af0; --violet-soft: rgba(168,154,240,.16); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.5; padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 12px; background: var(--paper-2); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.hdr { padding-block: 24px 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
+.hdr h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: .02em; }
+.hdr .sub { color: var(--ink-2); max-width: 72ch; margin-top: 4px; }
+.hdr .meta { color: var(--ink-3); font-size: 12px; text-align: right; }
+.strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); gap: 1px; }
+.cell { background: var(--paper); padding: 12px 14px; min-width: 0; }
+.cell .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.cell .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.cell .big small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+.cell .segs { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: var(--paper-2); }
+.cell .segs i { display: block; height: 100%; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.card > h2 { font-size: 17px; font-weight: 600; }
+.card > .why { color: var(--ink-2); margin: 6px 0 0; max-width: 80ch; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { border: 1px solid var(--line); background: var(--paper); border-radius: var(--r); padding: 6px 11px; font-weight: 500; font-size: 13px; }
+.tab.on { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.filters .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.pill { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.pill.live { background: var(--ok-soft); color: var(--ok); }
+.pill.partial { background: var(--warn-soft); color: var(--warn); }
+.pill.hidden { background: var(--violet-soft); color: var(--violet); }
+.pill.missing { background: var(--deny-soft); color: var(--deny); }
+.pill.planned { background: var(--paper-2); color: var(--ink-2); border-color: var(--line); }
+.pill.differs { background: var(--teal-soft); color: var(--teal); }
+.fbtn { background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.fbtn.on { border-color: var(--gold); background: var(--gold-soft); }
+.tblwrap { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 500; background: var(--paper-2); position: sticky; top: 0; }
+td.mod { white-space: nowrap; }
+td.mod b { display: block; font-weight: 600; }
+td.mod code { font-size: 11.5px; }
+td.grp { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
+td p { margin: 0; color: var(--ink-2); }
+td .gap { color: var(--ink); }
+td .gap b { color: var(--deny); font-weight: 600; }
+tr.hide { display: none; }
+.sectionrow td { background: var(--paper-2); color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; }
+.spec table td:first-child { width: 36%; }
+.next { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.next li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: baseline; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.next .n { font-family: var(--font-mono); color: var(--gold); font-weight: 500; }
+.next .t { font-weight: 600; }
+.next p { margin: 2px 0 0; color: var(--ink-2); max-width: 80ch; }
+.next .eff { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+.note { margin-top: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--warn-soft); font-size: 13px; }
+.note b { color: var(--warn); }
+.foot { color: var(--ink-3); font-size: 12px; }
+@media (max-width: 760px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hdr .meta { text-align: left; } .next li { grid-template-columns: 24px 1fr; } .next .eff { grid-column: 2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>AlcheMix Feature Audit</h1>
+      <p class="sub">Every module and console section per user level: what it does today, what is thin, what the specs asked for that is not there. Product view only; rules, deploys and keys live in the Readiness Guide.</p>
+    </div>
+    <div class="meta">Checked against the route registry, console tab lists and lib code, 2026-11-25<br>Specs: STUDENT-REQUIREMENTS · teacher_features_v3 · ADVISER_FEEDBACK · PHET_FEATURES · FEATURE_BRAINSTORM</div>
+  </header>
+
+  <section class="strip" id="strip"></section>
+
+  <section class="card">
+    <h2>Modules by user level</h2>
+    <p class="why">Live = shipped and reachable from its nav. Partial = shipped but thinner than its spec or docs claim. Hidden = built, removed from nav by a flag. Missing = asked for in a spec, not built. The "thin or missing" column is the audit.</p>
+    <div class="tabs" id="levels" style="margin-top:12px"></div>
+    <div class="filters" id="filters"><span class="lbl">Show</span></div>
+    <div class="tblwrap"><table id="modtable"><thead><tr><th>Module</th><th>Status</th><th>What it does today</th><th>Thin or missing</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card spec">
+    <h2>Spec coverage: student requirements</h2>
+    <p class="why">STUDENT-REQUIREMENTS.MD, the five feature groups the proposal promised students, against the shipped surface.</p>
+    <div class="tblwrap"><table id="spec-student"><thead><tr><th>Promised</th><th>Status</th><th>Where it lives / what is missing</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card spec">
+    <h2>Spec coverage: educator features</h2>
+    <p class="why">alchemix_teacher_features_v3.md against the ten console sections. The console is strong where the spec said "see the class"; it is MCQ-only where the spec promised interactive quiz types.</p>
+    <div class="tblwrap"><table id="spec-teacher"><thead><tr><th>Promised</th><th>Status</th><th>Where it lives / what is missing</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card spec">
+    <h2>Benchmarks: PhET and the brainstorm</h2>
+    <p class="why">PHET_FEATURES.MD was compiled in August when 8 sims were gaps. Most have since been built. FEATURE_BRAINSTORM's gap table is from the same period; its Tier 0 and Tier 1 are essentially done.</p>
+    <div class="tblwrap"><table id="spec-bench"><thead><tr><th>Benchmark item</th><th>Status</th><th>Note</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>What to build next, feature-wise</h2>
+    <p class="why">Ordered by how much each closes a promise already made (to the adviser, in the proposal docs, or in the UI) versus effort. Technical hygiene is excluded on purpose.</p>
+    <ol class="next" id="next"></ol>
+    <div class="note"><b>Doc mismatches to fix while you are at it.</b> FLOW.md G18 and DATA_INVENTORY say the student "sees grades at /app": the Bench shows only the legacy 5-topic grades/mastery, never the weighted quarterly grade. DATA_INVENTORY says Titration grades the unknown assay with <code>aiGradeAnswer</code>: it is graded locally; Gas Laws is the only module wired to AI grading. teacher-modules.md still describes the Gradebook as the 5-topic one.</div>
+  </section>
+
+  <p class="foot">Counts: 26 student modules in the hub registry plus the hub, element pages and 5 benched Arcade routes; teacher console 10 sections; school console 6; super admin 8; 8 AI capabilities, all with keyless fallbacks; 7 public pages and 6 sign-in doors.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const L = { student: 'Student', teacher: 'Teacher', school: 'School admin', admin: 'Super admin', public: 'Public & doors', cross: 'Cross-cutting' };
+  // status: live | partial | hidden | missing | planned
+  const MODULES = [
+    // ── Student · The Bench
+    { lvl: 'student', grp: 'The Bench', mod: 'The Bench (hub)', route: '/app', st: 'partial', does: 'Module grid by chapter, The Craft mastery ladder (proof-based tiers), badges, daily drop vessels, "My Progress", Ask the Alchemist, first-login walkthrough.', gap: '<b>Students cannot see their DepEd quarterly grade.</b> My Progress renders only the legacy <code>grades</code>/<code>mastery</code> fields; <code>weightedScores</code> and the class grading config are never read on the student side. No personal analytics (accuracy per module, concepts due for review) as STUDENT-REQUIREMENTS §5 promised; the Craft ladder is the closest thing.' },
+    { lvl: 'student', grp: 'The Bench', mod: 'Grimoire', route: '/cards', st: 'partial', does: 'AR card collection with first-obtained dates, Forged Elements section, print-this-card, Guide table of contents.', gap: 'Only <b>2 of 12</b> physical cards have compiled AR targets (blocked on artwork). No rarity tiers, no trading (SCOPE roadmap #1).' },
+    { lvl: 'student', grp: 'The Bench', mod: 'The Guide', route: '/guide', st: 'live', does: '22-step recommended path across modules; recommends, never locks. Completion computed from the live profile.', gap: 'One global path for everyone; teachers cannot assign or reorder a sequence (brainstorm gap "playlists"). Fine for the thesis build.' },
+    { lvl: 'student', grp: 'The Bench', mod: 'Daily Starters', route: '/starters', st: 'live', does: '3 AI-written questions a day (bank fallback), wrong answers teach, streak + best + Ledger of past runs, cracked cauldron on lapse, Mending Trial restore (4/5), feeds SM-2 reviews.', gap: 'Nothing material. Streak is not mirrored to the leaderboard until the next trial (see simulator findings).' },
+    { lvl: 'student', grp: 'The Bench', mod: 'Assignments', route: '/assignments', st: 'partial', does: 'Teacher quizzes (MCQ, scored client-side, latest attempt kept), missions auto-ticked from practice counters, pinned Bulletin notices.', gap: '<b>No due dates, no submission status, no attempt limit, no per-question review</b> after submitting (only score/outOf is stored). Option B (lock a module\'s trial until assigned, write the trial score back) was chosen by the owner and is not built.' },
+    // ── Foundations
+    { lvl: 'student', grp: 'Foundations', mod: 'Lab Safety', route: '/lab-safety', st: 'live', does: 'GHS pictograms + apparatus study, 10 fail-safely scenario trials with consequences.', gap: 'None against spec.' },
+    { lvl: 'student', grp: 'Foundations', mod: 'Atomic Builder', route: '/atomic-builder', st: 'live', does: 'Bohr builder for Z ≤ 20 with isotopes and ions, mission goals with live sub-goal checklists, 15-challenge trial, Legends control, typed number entry (adviser items 14, 17), the Phial drop vessel, term hover previews.', gap: 'Z cap at 20 (fine for Grade 8–10). Isotope abundance → average atomic mass activity (PhET) not covered here or in Decay.' },
+    { lvl: 'student', grp: 'Foundations', mod: 'Periodic Table', route: '/periodic-table', st: 'live', does: 'All 118 elements; Traditional (IUPAC, standard cell data, default) / Interactive toggle with 4 lenses: family, state-vs-temperature slider, trend heat-maps, discovery timeline; live search; tap → element page. One shared PeriodicGrid with /elements (adviser items 1–3, 11, 19).', gap: 'Adviser item 12 (category filter redesign) still unconfirmed. A "Compounds" lens (tap two elements → what they form, reusing the combiner) was brainstormed, not built.' },
+    { lvl: 'student', grp: 'Foundations', mod: 'Element study page', route: '/element/{symbol}', st: 'live', does: 'Element Card anatomy view (labelled, default) / 3D / Bohr; name, Z, mass, melting and boiling points, electron configuration, category, shells, sample items, lore for all 118.', gap: 'Physically unmeasured constants shown as "Not established" and recorded in DATA_GAPS (16 melting, 20 boiling, 19 electronegativity). Honest, not a gap.' },
+    { lvl: 'student', grp: 'Foundations', mod: 'States of Matter', route: '/states', st: 'live', does: 'Particle phases for 4 substances (CO₂ sublimes), heating curve.', gap: 'Closes the PhET "States of Matter" gap from August.' },
+    // ── The Study
+    { lvl: 'student', grp: 'The Study', mod: 'The Study', route: '/study', st: 'partial', does: '5 topics × 3 concepts, learn → practise → assess per topic, SM-2 spaced review queue. The only sequentially gated path.', gap: '<b>Only 5 topics</b> cover a fraction of the 20+ simulation modules; no DepEd K-12 competency tags on topics or quizzes (MORE_IDEAS Signature #4, the adoptability item).' },
+    // ── Molecules & Reactions
+    { lvl: 'student', grp: 'Molecules & Reactions', mod: 'Molecule Shapes', route: '/molecules', st: 'partial', does: '6 VSEPR molecules in a 3D viewer, the Alembic drop vessel.', gap: '<b>View-only.</b> STUDENT-REQUIREMENTS §2 promised a "valency & molecular bonding workspace" where students combine elements under valence rules; the only mixing is the AR scan combiner. Build-a-Molecule with octet enforcement is MORE_IDEAS Signature #9. Molecule Polarity (PhET) also open.' },
+    { lvl: 'student', grp: 'Molecules & Reactions', mod: 'Invisible Bonds', route: '/forces', st: 'live', does: 'Intermolecular-forces sim, 5-substance boiling-point race, quick check.', gap: 'Closes the PhET/Collisions IMF gap.' },
+    { lvl: 'student', grp: 'Molecules & Reactions', mod: 'Reaction Theatre', route: '/reactions', st: 'live', does: '8 reactions across 4 types, conservation-of-mass atom ledger, narration bar, speed control, on-stage molecule labels.', gap: 'No limiting-reagent / leftovers puzzle (PhET "Reactants, Products and Leftovers"; MORE_IDEAS #8).' },
+    { lvl: 'student', grp: 'Molecules & Reactions', mod: 'Equation Balancer', route: '/equation-balancer', st: 'live', does: '24 equations, 3 difficulties, Time Attack with persisted bests and stars.', gap: 'Teachers cannot author a timed balancing set from it (teacher spec §2); the student side is complete.' },
+    { lvl: 'student', grp: 'Molecules & Reactions', mod: 'Compound Codex', route: '/codex', st: 'live', does: 'Discovery encyclopedia over the real combiner (~25 compounds), locked silhouettes, intro.', gap: 'This is the Discovery Tree (Signature #2) in reduced form. A "you have discovered N%" bar and conditions (heat/pressure/catalyst → different products) are not built.' },
+    // ── Advanced Labs
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Gas Laws Simulator', route: '/gas-laws', st: 'live', does: 'PV=nRT closed-container sim with T/V/P sliders; AI-generated 5-problem trial graded by <code>aiGradeAnswer</code> with step feedback, keyless fallback.', gap: '<b>The only module wired to AI problem generation and AI grading.</b> The proposal\'s "AI-generated problem sets" and "automated grading with step-by-step breakdowns" exist here and nowhere else.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'The Elixir Bench', route: '/solutions', st: 'live', does: 'Solutions and molarity with real solubility limits, particles view, commissions trial.', gap: 'Closes the PhET Concentration/Molarity gap. Beer\'s Law (absorbance) not covered.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Cauldron of Heat', route: '/thermo', st: 'live', does: 'Coffee-cup calorimetry with real ΔH data, guided q = mcΔT assay.', gap: 'None against spec.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Reaction Rates', route: '/rates', st: 'live', does: 'Collision-theory sim: temperature, concentration, surface area, catalyst; quick check.', gap: 'Closes the PhET "Reactions & Rates" gap. Activation-energy diagram is shallow.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Equilibrium', route: '/equilibrium', st: 'live', does: 'N₂O₄ ⇌ NO₂ with emergent K in a drawn flask over a burner (valve wheel), Le Chatelier stresses, Haber tab; overpressure shatters the flask with a warm reset.', gap: 'None against spec; the richest sim in the set.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'The Voltaic Forge', route: '/electro', st: 'live', does: 'Build galvanic cells from real standard potentials, animated electron flow, trial.', gap: 'None against spec.' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Titration Lab', route: '/titration', st: 'live', does: 'Strong and weak acid, 3 indicators, hold-to-pour realism, random unknown concentration, "Assay of the Unknown" trial graded locally.', gap: 'DATA_INVENTORY claims AI grading here; it is local. No pH-scale "everyday liquids" tool (PhET pH Scale).' },
+    { lvl: 'student', grp: 'Advanced Labs', mod: 'Radioactive Decay', route: '/decay', st: 'live', does: '6 isotopes, half-life slider.', gap: 'No isotope-abundance → average atomic mass (PhET "Isotopes and Atomic Mass").' },
+    // ── Prove / Field
+    { lvl: 'student', grp: 'Prove Your Craft', mod: '3D Visual Quiz', route: '/quiz', st: 'live', does: '4 question templates over 3D models, persisted bests.', gap: 'Teachers cannot spawn specific structures into a quiz (teacher spec §2 "3D visual identification tasks").' },
+    { lvl: 'student', grp: 'Field Work', mod: 'AR Scanner', route: '/scanner', st: 'partial', does: 'MindAR image tracking, crystal → humanoid reveal, Alche-mix ceremony runs the real combiner (noble gases refuse), forged compounds render as data-cards and register to the Grimoire; QR handoff from desktop.', gap: '<b>2 of 12 card targets compiled.</b> Phone + HTTPS only. The one badge the app awards (<code>ar-alchemist</code>) comes from this module\'s QuickCheck.' },
+    { lvl: 'student', grp: 'Field Work', mod: 'AI Scavenger Hunt', route: '/scavenger', st: 'partial', does: 'On-device COCO-SSD reticles + Gemini deep scan, element finds with photo evidence, AI verdict or manual-review flag, teacher inbox.', gap: 'Missions are a <b>fixed in-code element list</b>; teachers cannot configure prompts or problem sets (teacher spec §3 "Custom AR Scavenger Hunt Builder"). No handwritten-solution capture as STUDENT-REQUIREMENTS §1 described.' },
+    { lvl: 'student', grp: 'Field Work', mod: 'Element Identifier', route: '/identifier', st: 'live', does: 'Live camera lens: every item in frame → the elements it contains (Gemini, on-device fallback); 5-round clue-deduction trial; QR handoff from desktop.', gap: 'Phone + HTTPS only.' },
+    // ── Arcade (hidden)
+    { lvl: 'student', grp: 'The Arcade (benched)', mod: 'Duel the Alchemist', route: '/duel', st: 'hidden', does: 'vs-AI card battles (easy/medium/hard), stats from real chemistry, forge move, win/loss record and aurum payout.', gap: 'Hidden by <code>ARCADE_HIDDEN</code> (owner: "not too gamified"). Fully built.' },
+    { lvl: 'student', grp: 'The Arcade (benched)', mod: 'Class Duels', route: '/duels', st: 'hidden', does: 'Async PvP against rostered classmates; turn state in Firestore; one-time payout settle.', gap: 'Hidden. Payout dedupe is per device (localStorage), so a second device can double-pay.' },
+    { lvl: 'student', grp: 'The Arcade (benched)', mod: 'Placement Trials', route: '/table-game', st: 'hidden', does: '3-difficulty periodic-table placement game (name → symbol → riddles), persisted bests.', gap: 'Hidden. Arguably curriculum, not arcade; candidate to move into Foundations.' },
+    { lvl: 'student', grp: 'The Arcade (benched)', mod: 'Hall of Records', route: '/leaderboard', st: 'hidden', does: 'Class leaderboards (stars, duel wins, compounds, streaks) read from roster mirrors.', gap: 'Hidden. Mirrors refresh only on trials/duels, so streak and compounds lag.' },
+    { lvl: 'student', grp: 'The Arcade (benched)', mod: 'The Emporium', route: '/shop', st: 'hidden', does: 'Aurum sink: frames, titles, charms with equip slots.', gap: 'Hidden. Cosmetics only; no consumables (SCOPE roadmap #6). Aurum keeps accruing with nothing to spend it on while hidden.' },
+    // ── Cross-cutting
+    { lvl: 'cross', grp: 'Every student page', mod: 'Ask the Alchemist', route: 'mentor chat', st: 'live', does: 'In-character mentor on every student page, Gemini with keyless fallback, no persistence.', gap: 'Not multimodal (cannot snap homework). No conversation history.' },
+    { lvl: 'cross', grp: 'Every student page', mod: 'Lexicon + term previews', route: '/lexicon', st: 'live', does: '28 chemistry terms with Wikipedia-style hover previews opening in-house pages citing Britannica/textbooks; "Words of the Grimoire" glossary of invented vocabulary (adviser items 15, 16).', gap: 'Term coverage grows one term at a time; integrated on /elements and Atomic Builder only.' },
+    { lvl: 'cross', grp: 'Progress', mod: 'Badges', route: 'profile.badges', st: 'partial', does: '<code>awardBadge</code> exists; /app shows earned badges.', gap: '<b>Exactly one badge is ever awarded</b> (perfect AR QuickCheck). The proposal\'s "mastery badges for completed modules, balancing quests, hunts" is not implemented; the Craft ladder covers mastery tiers instead.' },
+    { lvl: 'cross', grp: 'Progress', mod: 'Trials, stars, aurum', route: 'profile.trials', st: 'live', does: 'Every game screen keeps a best run with stars and pays aurum; 300-cap daily drop vessels.', gap: 'None.' },
+    { lvl: 'cross', grp: 'Platform', mod: 'Offline shell + PWA', route: 'public/sw.js', st: 'live', does: 'Installable, conservative precache of the app shell.', gap: 'No lesson-level offline kit; AI and Firestore need a connection.' },
+    { lvl: 'cross', grp: 'Platform', mod: 'Localization', route: '—', st: 'planned', does: 'English only.', gap: 'Filipino/Tagalog was flagged as a positioning decision (MORE_IDEAS §8); SCOPE marks full i18n out of this milestone.' },
+    { lvl: 'cross', grp: 'Platform', mod: 'Notifications', route: '—', st: 'missing', does: 'None in-app, email or push.', gap: '"Grades posted", "new assignment", "join request accepted" all rely on the student opening the page (live snapshots do update instantly while open).' },
+    // ── Teacher
+    { lvl: 'teacher', grp: 'Console', mod: 'Overview', route: '/teacher', st: 'live', does: 'Enrolled, active today, pending actions; mastery pulse; daily-rite pulse; collections pulse; needs-attention (struggling concepts, idle 7+ days).', gap: 'None.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Classes', route: '/teacher → Classes', st: 'live', does: 'Create classes, regenerable 30-day join codes with countdown, accept/reject join requests, remove students, archive/restore.', gap: 'No bulk roster import, no password reset for students (teacher spec §1 "reset credentials"), no co-teacher.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Gradebook (DepEd weighted)', route: '/teacher → Gradebook', st: 'live', does: 'WW/PT/QA weights, per-quarter score items with topic tags, raw-mark entry grid, transmutation, final grade, pass/fail, CSV export, AI class insights with rule-based fallback.', gap: 'Grades are not shown to students (see The Bench). No per-item feedback text to the student. Legacy 5-topic gradebook still in the codebase.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Performance', route: '/teacher → Performance', st: 'live', does: 'Class matrix (path stage, trial stars, craft tier, engagement, last active), per-student drill-down, struggling-concepts radar from overdue SM-2 reviews and lapses.', gap: 'Engagement-based by design (practice ≠ grades). The spec\'s "approved grades populate the matrix" is served by the Gradebook instead.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Daily Starters', route: '/teacher → Daily starters', st: 'live', does: 'Streak leaderboard, class rollups, per-student recent Ledger.', gap: 'None.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Collections', route: '/teacher → Collections', st: 'live', does: 'Cards scanned, compounds forged, forged variants per student; most-forged compounds tally.', gap: 'None.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Evidence', route: '/teacher → Evidence', st: 'live', does: 'Scavenger inbox: photo, AI verdict and confidence, manual approve/reject (the "manual score override" of spec §4).', gap: 'Only scavenger finds flow here; the spec\'s AI pre-grading of Time-Attack quizzes does not exist.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Quiz Builder', route: '/teacher → Quiz builder', st: 'partial', does: 'MCQ quizzes (4 choices, hint), seed from a curriculum topic, live results: taken count, class average, per-student score chips.', gap: '<b>MCQ only.</b> Spec §2 promised three interactive types: 3D mix-and-match bonding, timed equation-balancing sets, 3D visual identification. Results show score/outOf only, no per-question breakdown, so "which question did the class miss" cannot be answered.' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Missions', route: '/teacher → Missions', st: 'partial', does: 'Ordered module checklist from a 24-module catalog with a note; items auto-complete from practice counters.', gap: 'Completion is "practised once", not a score. Option B (lock + score back) not built. No due date field (only free text in the note).' },
+    { lvl: 'teacher', grp: 'Console', mod: 'Bulletin', route: '/teacher → Bulletin', st: 'live', does: 'Dated, pinnable notices shown atop the students\' Assignments page.', gap: 'One-way by design.' },
+    // ── School admin
+    { lvl: 'school', grp: 'Console', mod: 'Overview', route: '/school', st: 'live', does: 'Date-led strip, KPI ledger strip, first-run "Set up {school}" hero while 0 students, engagement donut, enrolment, quick access.', gap: 'None.' },
+    { lvl: 'school', grp: 'Console', mod: 'Teachers', route: '/school → Teachers', st: 'live', does: 'Provision full teacher accounts (name/email/password) with an auto-created class and code; approve/revoke; review ID verification; status filter and paging.', gap: 'Credentials shared out-of-band (no invite email yet, although Brevo is wired).' },
+    { lvl: 'school', grp: 'Console', mod: 'Classes', route: '/school → Classes', st: 'live', does: 'All classes under the school with teacher, code, expiry, archived flag; gradebook setup check.', gap: 'Read-only by design; cannot reassign a class to another teacher.' },
+    { lvl: 'school', grp: 'Console', mod: 'Students', route: '/school → Students', st: 'live', does: 'School-wide directory with export roster.', gap: 'Students appear only after their schoolId is stamped (next sign-in today; fix listed in the Readiness Guide).' },
+    { lvl: 'school', grp: 'Console', mod: 'Analytics', route: '/school → Analytics', st: 'live', does: 'School average, passing, at-risk, DepEd descriptor bands, per-class grades recomputed from configs × raw marks, AI insights with fallback.', gap: 'Depends on teachers using the weighted gradebook; a class on the legacy gradebook shows nothing here.' },
+    { lvl: 'school', grp: 'Console', mod: 'School', route: '/school → School', st: 'live', does: 'School code (copy), branding (name, logo, colour), Data access card with the school\'s own audit trail.', gap: 'Cannot regenerate the school code (super admin only, by decision).' },
+    // ── Super admin
+    { lvl: 'admin', grp: 'Console', mod: 'Overview · Schools · Verifications · Teachers · Users · Classes · Data & Backups · Audit log', route: '/admin', st: 'live', does: 'Global counts; create a school + its admin in one step, regenerate school codes, backfill; ID + face-match review; teacher status; full user and class CRUD (tables, filters, paging); export / Version Machine snapshots / type-to-confirm restore; append-only audit log.', gap: 'No usage-over-time analytics (sign-ups, active classes by week). Auth accounts cannot be deleted from the client (documented limit).' },
+    { lvl: 'admin', grp: 'Curator', mod: 'The Curator (module visibility)', route: '/modules', st: 'live', does: 'Chaptered checklist that hides/shows student modules platform-wide, live.', gap: 'Currently works without sign-in (the open config rule). Should require the super admin.' },
+    // ── Public
+    { lvl: 'public', grp: 'Marketing', mod: 'Landing · About · Learn More · For Schools · Grimoire preview', route: '/ · /about · /learn · /schools · /grimoire', st: 'live', does: 'Brand front door (rebuilt per adviser item 8, owner iterating), story, explainer, institutional page, sample-card showcase.', gap: 'Landing page is the adviser\'s most repeated complaint; confirm she is satisfied with the rebuild.' },
+    { lvl: 'public', grp: 'Reference', mod: 'Element Explorer · Lexicon', route: '/elements · /lexicon', st: 'live', does: 'Public 118-element reference on the shared grid with live search + button; public glossary with sourced term pages.', gap: 'None.' },
+    { lvl: 'public', grp: 'Doors', mod: 'Sign-in and sign-up doors', route: '/login · /signup · /school-signup · /teacher/login · /school/signin · /admin/login · /educator', st: 'live', does: 'Role-locked doors; email-verified sign-up (Brevo code); class-code door with live code confirmation; <code>/school-login</code> redirects to <code>/login</code>.', gap: 'Password reset exists; no "magic link" or Google sign-in on the role doors.' },
+  ];
+
+  const SPEC_STUDENT = [
+    ['§1 Webcam marker tracking of printed Element Sigil Cards with 3D overlays', 'live', 'AR Scanner (MindAR). 2 of 12 cards compiled.'],
+    ['§1 AI-assisted mission submission (visual frames + handwritten solutions)', 'partial', 'Scavenger Hunt sends frames to Gemini for element finds. No handwritten-solution capture or equation-mission verification.'],
+    ['§1 Real-world lab scenarios (combustion balancing, safety hazards)', 'partial', 'Lab Safety scenario trials cover hazards; no AR-anchored real-world equation quests.'],
+    ['§2 Atomic Builder with isotopes and ions', 'live', 'Atomic Builder, Z ≤ 20.'],
+    ['§2 Rule-based valency & molecular bonding workspace', 'missing', 'Molecule Shapes is view-only. The combiner runs only inside the AR ceremony and the Codex reads from it. No drag-atoms-together workspace.'],
+    ['§2 Equation balancer with real-time visual feedback', 'live', 'Equation Balancer + Reaction Theatre animation.'],
+    ['§2 Gas laws & reaction-rate simulator', 'live', 'Gas Laws Simulator and Reaction Rates.'],
+    ['§3 Interactive 3D periodic table, rotate/zoom element cards with data', 'live', 'Periodic Table lenses + element study page with 3D/Bohr viewer.'],
+    ['§3 Property filtering by trend/family/block', 'live', 'Family, state, trend and timeline lenses; live search.'],
+    ['§4 3D visual quizzes', 'live', '3D Visual Quiz, 4 templates.'],
+    ['§4 Time-attack equation balancing', 'live', 'Equation Balancer Time Attack with persisted bests.'],
+    ['§4 AI-generated problem sets (unique per student)', 'partial', 'Gas Laws only (aiGenerateProblem). Not in stoichiometry or elsewhere.'],
+    ['§4 Automated grading with step-by-step breakdowns', 'partial', 'Gas Laws trial via aiGradeAnswer. Titration assay graded locally; quizzes are right/wrong with optional hint.'],
+    ['§5 Exp & mastery badges for modules, quests, hunts', 'partial', 'One badge awarded (ar-alchemist). Craft tiers, stars and aurum stand in for progression.'],
+    ['§5 Personal learning analytics (completed topics, accuracy per module, areas to review)', 'missing', '/app shows teacher-entered legacy grades/mastery and the Craft ladder. No accuracy per module, no "due for review" surface outside The Study and Starters.'],
+  ];
+  const SPEC_TEACHER = [
+    ['§1 Unique 6-char class join codes per section', 'live', 'Classes tab; regenerable, 30-day expiry (adviser item 5).'],
+    ['§1 Seamless enrolment: student enters code → appears on roster', 'differs', 'Request → teacher accepts (owner decision). One extra approval step; shown in the demo script.'],
+    ['§1 Manage profiles, monitor active sessions, reset credentials', 'partial', 'Overview shows active-today and idle students; remove/archive exist. No credential reset.'],
+    ['§2 3D mix-and-match bonding quiz (target compounds, valency rules)', 'missing', 'Quiz Builder is MCQ only.'],
+    ['§2 Equation-balancing configurator with time limits', 'missing', 'Students have Time Attack; teachers cannot author a set.'],
+    ['§2 3D visual identification tasks', 'missing', 'Students have the 3D Visual Quiz; teachers cannot spawn structures into an assignment.'],
+    ['§3 Custom AR scavenger hunt builder', 'missing', 'Scavenger element list is fixed in code. Missions can point at the Scavenger module but not configure it.'],
+    ['§3 Simulation lock/unlock (gate a module until another passes)', 'missing', 'Option B chosen 2026-10-14, not built. Guide recommends, never locks.'],
+    ['§4 AI pre-grading review logs for AR submissions and quizzes', 'partial', 'Evidence inbox covers scavenger finds (AI verdict, confidence, source). Quizzes are not AI-graded.'],
+    ['§4 Manual score override', 'live', 'Approve/reject on evidence; raw marks in the Gradebook are human-entered by design.'],
+    ['§4 Real-time class performance matrix', 'live', 'Performance tab (engagement/path/trials) + Gradebook (grades). Live snapshots.'],
+    ['§4 High-error concept identification', 'live', 'Struggling-concepts radar + AI class insights weak areas (keyless fallback).'],
+  ];
+  const SPEC_BENCH = [
+    ['PhET · Build an Atom / Build a Molecule / Molecule Shapes / Balancing / Gas Properties', 'live', 'The five most-taught sims, mirrored.'],
+    ['PhET · States of Matter', 'live', 'Built since the August benchmark (/states).'],
+    ['PhET · Concentration / Molarity', 'live', 'The Elixir Bench.'],
+    ['PhET · Reactions & Rates', 'live', 'Reaction Rates.'],
+    ['PhET · Atomic Interactions (IMF)', 'live', 'Invisible Bonds.'],
+    ['PhET · pH Scale / Acid-Base', 'partial', 'Titration Lab covers pH via titration; no everyday-liquids dropper tool.'],
+    ['PhET · Reactants, Products & Leftovers (limiting reagent)', 'missing', 'Natural extension of Reaction Theatre.'],
+    ['PhET · Molecule Polarity', 'missing', 'Companion to Molecule Shapes.'],
+    ['PhET · Isotopes and Atomic Mass (abundance → average mass)', 'missing', 'Small addition to Atomic Builder or Decay.'],
+    ['PhET · Rutherford Scattering · Beer\'s Law · Molecules and Light', 'planned', 'Low priority for Grade 8–10.'],
+    ['Brainstorm Tier 0 · Ask the Alchemist, real forging, AI problem generation', 'live', 'All three wired.'],
+    ['Brainstorm Tier 1 · game screens, table lenses, lore, titration v2, placement game, checkpoint quizzes, starters', 'live', 'All shipped; placement game is in the hidden Arcade.'],
+    ['Brainstorm gaps still open · build-your-own molecule, live class mode, trading, scaffolding levels, localization, accessibility pass', 'planned', 'Live class mode, trading and scaffolding are SCOPE roadmap items; i18n and accessibility are out of this milestone.'],
+  ];
+  const NEXT = [
+    ['Show students their quarterly grade on the Bench', 'Read the class grading config + the student\'s own weightedScores on /app and render Q1–Q4 and Final with the same engine the teacher uses. Closes the loop the thesis describes (assign → grade → student sees). Also fixes FLOW.md G18.', 'S'],
+    ['Store per-question answers on quiz results', 'assignmentResults keeps only score/outOf. Add answers[] so the Quiz Builder can show per-question class accuracy ("12 of 15 missed Q2") and students can review what they got wrong. This is the teacher spec\'s "high-error identification" at the quiz level.', 'S'],
+    ['Due dates and submission status on quizzes and missions', 'A dueAt on QuizDef/MissionDef, "due / submitted / late" chips on /assignments, overdue counts on the teacher Overview.', 'M'],
+    ['Award more than one badge', 'Mastery-milestone badges from data already on the profile: first forged compound, 20 balanced equations, 7-day streak, all 5 Study topics assessed, 12 cards scanned. Pure profile checks, no new storage.', 'S'],
+    ['Decide Option B (locked trials that score back)', 'Owner-chosen, unbuilt, touches ~15 routes. Either build it after the demo or present missions as practice-proven checklists and list Option B as future work.', 'L'],
+    ['Teacher-configurable scavenger hunts', 'Let a mission carry a list of target elements/prompts for the Scavenger instead of the fixed in-code list. Closes spec §3 and makes the signature AR feature assignable.', 'M'],
+    ['Quiz types beyond MCQ', 'Reuse what students already have: a timed equation-balancing set (Equation Balancer bank) and a 3D identification set (3D Quiz templates) as assignable quiz kinds. Closes spec §2 without new sims.', 'M'],
+    ['A bonding workspace (Build-a-Molecule)', 'Drag atoms together with octet/valence enforcement, feeding the same combiner and Codex. The one student requirement with no surface at all, and MORE_IDEAS Signature #9.', 'L'],
+    ['Student personal analytics panel', 'Accuracy per module from trials, concepts due in SM-2, time since last practice. Closes STUDENT-REQUIREMENTS §5.', 'M'],
+    ['DepEd competency tags', 'Tag Study topics, quiz seeds and grading items with the K-12 science competencies; show the tag on the teacher and school analytics. The adoptability item.', 'M'],
+    ['Compile the remaining 10 AR card targets', 'Pipeline exists (npm run compile:ar); blocked on artwork. The Grimoire is 2/12 scannable until this lands.', 'S'],
+    ['Arcade: un-bench or retire', 'Five built modules sit hidden. Placement Trials is curriculum and could move to Foundations; the rest is the owner\'s call on gamification.', 'S'],
+  ];
+
+  const esc = s => String(s);
+  const pill = st => `<span class="pill ${st}">${{ live: 'Live', partial: 'Partial', hidden: 'Hidden', missing: 'Missing', planned: 'Planned', differs: 'Differs' }[st]}</span>`;
+  let level = 'student';
+  const filters = { live: true, partial: true, hidden: true, missing: true, planned: true };
+
+  function renderStrip() {
+    const cnt = {};
+    for (const m of MODULES) cnt[m.st] = (cnt[m.st] || 0) + 1;
+    const bar = list => { const tot = list.length || 1; const c = {}; list.forEach(m => c[m.st] = (c[m.st] || 0) + 1); const col = { live: 'var(--ok)', partial: 'var(--warn)', hidden: 'var(--violet)', missing: 'var(--deny)', planned: 'var(--ink-3)' }; return `<div class="segs">${Object.keys(col).filter(k => c[k]).map(k => `<i style="width:${c[k] / tot * 100}%;background:${col[k]}"></i>`).join('')}</div>`; };
+    const by = l => MODULES.filter(m => m.lvl === l);
+    const stu = by('student'), tch = by('teacher'), sch = by('school'), adm = by('admin');
+    const specAll = [...SPEC_STUDENT, ...SPEC_TEACHER];
+    const specLive = specAll.filter(r => r[1] === 'live').length, specPart = specAll.filter(r => r[1] === 'partial' || r[1] === 'differs').length;
+    document.getElementById('strip').innerHTML = `
+      <div class="cell"><div class="lbl">Student modules</div><div class="big">${stu.filter(m => m.st === 'live').length} <small>live · ${stu.filter(m => m.st === 'partial').length} partial · ${stu.filter(m => m.st === 'hidden').length} hidden</small></div>${bar(stu)}</div>
+      <div class="cell"><div class="lbl">Teacher sections</div><div class="big">${tch.filter(m => m.st === 'live').length} <small>live · ${tch.filter(m => m.st === 'partial').length} partial of ${tch.length}</small></div>${bar(tch)}</div>
+      <div class="cell"><div class="lbl">School admin</div><div class="big">${sch.length} <small>of 6 live</small></div>${bar(sch)}</div>
+      <div class="cell"><div class="lbl">Super admin</div><div class="big">8 <small>sections + Curator, live</small></div>${bar(adm)}</div>
+      <div class="cell"><div class="lbl">Proposal specs met</div><div class="big">${specLive} <small>/ ${specAll.length} full · ${specPart} partial · ${specAll.length - specLive - specPart} missing</small></div><div class="segs"><i style="width:${specLive / specAll.length * 100}%;background:var(--ok)"></i><i style="width:${specPart / specAll.length * 100}%;background:var(--warn)"></i><i style="width:${(specAll.length - specLive - specPart) / specAll.length * 100}%;background:var(--deny)"></i></div></div>`;
+  }
+  function renderLevels() {
+    document.getElementById('levels').innerHTML = Object.keys(L).map(k => `<button class="tab ${k === level ? 'on' : ''}" data-l="${k}">${L[k]} <span style="opacity:.6">${MODULES.filter(m => m.lvl === k).length}</span></button>`).join('');
+    document.querySelectorAll('#levels .tab').forEach(b => b.addEventListener('click', () => { level = b.dataset.l; renderLevels(); renderTable(); }));
+    const f = document.getElementById('filters');
+    f.querySelectorAll('.fbtn').forEach(x => x.remove());
+    for (const k of Object.keys(filters)) { const b = document.createElement('button'); b.className = 'fbtn ' + (filters[k] ? 'on' : ''); b.textContent = { live: 'Live', partial: 'Partial', hidden: 'Hidden', missing: 'Missing', planned: 'Planned' }[k]; b.addEventListener('click', () => { filters[k] = !filters[k]; renderLevels(); renderTable(); }); f.appendChild(b); }
+  }
+  function renderTable() {
+    const rows = MODULES.filter(m => m.lvl === level);
+    let lastGrp = null, html = '';
+    for (const m of rows) {
+      if (!filters[m.st]) continue;
+      if (m.grp !== lastGrp) { html += `<tr class="sectionrow"><td colspan="4">${esc(m.grp)}</td></tr>`; lastGrp = m.grp; }
+      html += `<tr><td class="mod"><b>${esc(m.mod)}</b><code>${esc(m.route)}</code></td><td>${pill(m.st)}</td><td><p>${m.does}</p></td><td><p class="gap">${m.gap}</p></td></tr>`;
+    }
+    document.querySelector('#modtable tbody').innerHTML = html || `<tr><td colspan="4" style="color:var(--ink-3)">Nothing matches the current filters.</td></tr>`;
+  }
+  function renderSpec(id, rows) {
+    document.querySelector(`#${id} tbody`).innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${pill(r[1])}</td><td><p>${r[2]}</p></td></tr>`).join('');
+  }
+  document.getElementById('next').innerHTML = NEXT.map((n, i) => `<li><span class="n">${String(i + 1).padStart(2, '0')}</span><div><div class="t">${n[0]}</div><p>${n[1]}</p></div><span class="eff">effort ${n[2]}</span></li>`).join('');
+  renderStrip(); renderLevels(); renderTable();
+  renderSpec('spec-student', SPEC_STUDENT); renderSpec('spec-teacher', SPEC_TEACHER); renderSpec('spec-bench', SPEC_BENCH);
+})();
+</script>
+</body>
+</html>
