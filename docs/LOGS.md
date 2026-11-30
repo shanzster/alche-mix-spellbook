@@ -2255,3 +2255,17 @@ library). The Lexicon article page renders the segments as anchors
 so a pasted URL in the CMS source field becomes a link. All 29 built-in
 entries now carry at least one link (checked by script).
 
+### Addendum — Firestore rules finally deployed (School Door step 1 fixed)
+
+Owner: the School Door "doesn't work, the codes are correct". Cause: the LIVE
+ruleset was still the 2026-10-14 one (no `schoolCodes`, `content`,
+`teacherInvites` blocks), so the public school-code lookup returned 403 while
+the class-code lookup (an older rule) returned 200. Deployed `firestore.rules`
+with the Admin SDK (`getSecurityRules().releaseFirestoreRulesetFromSource`,
+using `scripts/serviceAccount.json`) — the Firebase CLI route fails for this
+service account (it lacks `serviceusage` permission for the CLI's pre-check).
+Verified unauthenticated: `schoolCodes/KHD2RE` 200, `content/plans` 404 (readable,
+not yet saved), `users/*` 403. This also unblocks the CMS saves and the
+teacher's `schoolId` stamp on accept. To redeploy later: the same three lines
+in a node script, or fix the service account's roles and use the CLI.
+
