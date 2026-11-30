@@ -17,7 +17,7 @@ Emails all end in `@alchemix-seed.test`:
 |---|---|---|
 | School admin | `schooladmin1@alchemix-seed.test` … `schooladmin5@…` | `/school/signin` |
 | Teacher | `teacher01@alchemix-seed.test` … `teacher21@…` | `/teacher/login` |
-| Student | `student0001@alchemix-seed.test` … `student0666@…` | `/login` |
+| Student | `student0001@alchemix-seed.test` … `student0682@…` | `/login` |
 
 The super admin is unchanged: `superadmin@gmail.com` / `Password123!` at `/admin/login`.
 
@@ -26,59 +26,60 @@ The super admin is unchanged: `superadmin@gmail.com` / `Password123!` at `/admin
 | School | School code | School admin | Teachers |
 |---|---|---|---|
 | Bagong Silang National High School | `KHD2RE` | schooladmin1@alchemix-seed.test | teacher01@alchemix-seed.test, teacher02@alchemix-seed.test, teacher03@alchemix-seed.test, teacher04@alchemix-seed.test (pending) |
-| Kalayaan Science High School | `FSX9TB` | schooladmin2@alchemix-seed.test | teacher05@alchemix-seed.test, teacher06@alchemix-seed.test, teacher07@alchemix-seed.test, teacher08@alchemix-seed.test (pending) |
-| St. Agnes Academy of Zambales | `B5FEH3` | schooladmin3@alchemix-seed.test | teacher09@alchemix-seed.test, teacher10@alchemix-seed.test, teacher11@alchemix-seed.test, teacher12@alchemix-seed.test (pending), teacher13@alchemix-seed.test (rejected) |
-| Mabini Integrated School | `DHLPYS` | schooladmin4@alchemix-seed.test | teacher14@alchemix-seed.test, teacher15@alchemix-seed.test, teacher16@alchemix-seed.test, teacher17@alchemix-seed.test (pending) |
-| Sta. Rita Heights National High School | `7F3QUJ` | schooladmin5@alchemix-seed.test | teacher18@alchemix-seed.test, teacher19@alchemix-seed.test, teacher20@alchemix-seed.test, teacher21@alchemix-seed.test (pending) |
+| Kalayaan Science High School | `YRJKRH` | schooladmin2@alchemix-seed.test | teacher05@alchemix-seed.test, teacher06@alchemix-seed.test, teacher07@alchemix-seed.test, teacher08@alchemix-seed.test (pending) |
+| St. Agnes Academy of Zambales | `8HVEJG` | schooladmin3@alchemix-seed.test | teacher09@alchemix-seed.test, teacher10@alchemix-seed.test, teacher11@alchemix-seed.test, teacher12@alchemix-seed.test (pending), teacher13@alchemix-seed.test (rejected) |
+| Mabini Integrated School | `3T9MJW` | schooladmin4@alchemix-seed.test | teacher14@alchemix-seed.test, teacher15@alchemix-seed.test, teacher16@alchemix-seed.test, teacher17@alchemix-seed.test (pending) |
+| Sta. Rita Heights National High School | `7H8LY2` | schooladmin5@alchemix-seed.test | teacher18@alchemix-seed.test, teacher19@alchemix-seed.test, teacher20@alchemix-seed.test, teacher21@alchemix-seed.test (pending) |
 
 ## Classes and join codes
 
 | Teacher | Class | Join code | Students |
 |---|---|---|---|
-| teacher01@alchemix-seed.test | Grade 9 - Bonifacio | `3SDACH` | 22 |
-| teacher01@alchemix-seed.test | Grade 10 - Newton | `KUYCH5` | 22 |
-| teacher02@alchemix-seed.test | Grade 10 - Dalton | `NWSTTX` | 20 |
-| teacher02@alchemix-seed.test | Grade 9 - Mabini | `EK2XY2` | 20 |
-| teacher02@alchemix-seed.test | Grade 9 - Ruby (archived) | `ZJ3LLA` | 10 |
-| teacher03@alchemix-seed.test | Grade 9 - Einstein | `N3SYNA` (expired) | 20 |
-| teacher03@alchemix-seed.test | Grade 8 - Narra | `VSBPSQ` | 18 |
-| teacher05@alchemix-seed.test | Grade 9 - Curie | `KNPT46` | 22 |
-| teacher05@alchemix-seed.test | Grade 9 - Sampaguita | `DRSDGL` (expired) | 20 |
-| teacher05@alchemix-seed.test | Grade 8 - Dalton (archived) | `GYFYPB` | 8 |
-| teacher06@alchemix-seed.test | Grade 9 - Molave | `JC2KTU` | 20 |
-| teacher06@alchemix-seed.test | Grade 10 - Curie | `T7DTMF` | 22 |
-| teacher07@alchemix-seed.test | Grade 9 - Dalton | `G5L947` | 19 |
-| teacher07@alchemix-seed.test | Grade 8 - Charity | `DL9C4L` | 22 |
-| teacher09@alchemix-seed.test | Grade 8 - Jade | `ZHMYA3` | 19 |
-| teacher09@alchemix-seed.test | Grade 9 - Emerald | `JWGTSH` | 19 |
-| teacher10@alchemix-seed.test | Grade 9 - Ruby | `KPANX7` | 21 |
-| teacher10@alchemix-seed.test | Grade 8 - Sampaguita | `F5UWW9` | 18 |
-| teacher10@alchemix-seed.test | Grade 10 - Ruby (archived) | `5GVZSC` | 8 |
-| teacher11@alchemix-seed.test | Grade 9 - Jade | `QPS8UP` | 21 |
-| teacher11@alchemix-seed.test | Grade 9 - Newton | `YWRAHN` | 19 |
-| teacher14@alchemix-seed.test | Grade 10 - Mabini | `WTXKDM` | 20 |
-| teacher14@alchemix-seed.test | Grade 9 - Charity | `9KUL6K` (expired) | 20 |
-| teacher15@alchemix-seed.test | Grade 9 - Curie | `A3MX5H` | 20 |
-| teacher15@alchemix-seed.test | Grade 10 - Newton | `BU4KRN` (expired) | 20 |
-| teacher16@alchemix-seed.test | Grade 10 - Sampaguita | `LQXWXF` | 18 |
-| teacher16@alchemix-seed.test | Grade 9 - Ruby | `XYNWHJ` | 22 |
-| teacher18@alchemix-seed.test | Grade 9 - Einstein | `FX9U2P` | 21 |
-| teacher18@alchemix-seed.test | Grade 9 - Einstein | `VWTT9R` | 19 |
-| teacher19@alchemix-seed.test | Grade 8 - Rizal | `SXLVWN` | 19 |
-| teacher19@alchemix-seed.test | Grade 9 - Hope | `4794SU` | 20 |
-| teacher20@alchemix-seed.test | Grade 10 - Jade | `6C3UJZ` | 19 |
-| teacher20@alchemix-seed.test | Grade 10 - Narra | `G5HPG2` (expired) | 19 |
-| teacher20@alchemix-seed.test | Grade 8 - Einstein (archived) | `SC4V5M` (expired) | 6 |
+| teacher01@alchemix-seed.test | Grade 9 - Bonifacio | `3SDACH` | 20 |
+| teacher01@alchemix-seed.test | Grade 8 - Mabini | `2YCU8V` | 20 |
+| teacher02@alchemix-seed.test | Grade 9 - Einstein | `JDYUWF` | 19 |
+| teacher02@alchemix-seed.test | Grade 10 - Emerald | `PNZYBS` (expired) | 18 |
+| teacher03@alchemix-seed.test | Grade 9 - Curie | `QUP7TS` | 21 |
+| teacher03@alchemix-seed.test | Grade 9 - Einstein | `YG7NW7` | 21 |
+| teacher03@alchemix-seed.test | Grade 10 - Einstein (archived) | `2CCTCV` | 10 |
+| teacher05@alchemix-seed.test | Grade 9 - Dalton | `X8ERGL` | 19 |
+| teacher05@alchemix-seed.test | Grade 8 - Jade | `KTKVC2` | 18 |
+| teacher06@alchemix-seed.test | Grade 8 - Dalton | `87UXWJ` (expired) | 22 |
+| teacher06@alchemix-seed.test | Grade 10 - Ruby | `EWQYWS` (expired) | 20 |
+| teacher07@alchemix-seed.test | Grade 8 - Faith | `LL37BC` (expired) | 19 |
+| teacher07@alchemix-seed.test | Grade 9 - Bonifacio | `6SDSZE` | 20 |
+| teacher09@alchemix-seed.test | Grade 9 - Emerald | `FBS9WP` | 22 |
+| teacher09@alchemix-seed.test | Grade 9 - Sampaguita | `RGSKPA` | 21 |
+| teacher09@alchemix-seed.test | Grade 10 - Dalton (archived) | `SY9FXY` | 10 |
+| teacher10@alchemix-seed.test | Grade 10 - Jade | `HTFCY8` | 18 |
+| teacher10@alchemix-seed.test | Grade 10 - Newton | `32PW2V` | 20 |
+| teacher10@alchemix-seed.test | Grade 8 - Newton (archived) | `F2DTD7` (expired) | 11 |
+| teacher11@alchemix-seed.test | Grade 9 - Ruby | `VHHBEP` | 19 |
+| teacher11@alchemix-seed.test | Grade 9 - Faith | `V7SG8W` (expired) | 21 |
+| teacher11@alchemix-seed.test | Grade 9 - Mabini (archived) | `4F628B` | 9 |
+| teacher14@alchemix-seed.test | Grade 9 - Sampaguita | `56YMZU` | 21 |
+| teacher14@alchemix-seed.test | Grade 9 - Bonifacio | `QK8YS3` | 19 |
+| teacher15@alchemix-seed.test | Grade 10 - Newton | `M97H6E` | 20 |
+| teacher15@alchemix-seed.test | Grade 10 - Narra | `Y4VUHX` | 21 |
+| teacher16@alchemix-seed.test | Grade 8 - Narra | `LW2LS4` | 19 |
+| teacher16@alchemix-seed.test | Grade 8 - Narra | `HV8MF8` | 18 |
+| teacher18@alchemix-seed.test | Grade 10 - Jade | `RVUKQE` | 20 |
+| teacher18@alchemix-seed.test | Grade 10 - Bonifacio | `T97NHW` | 20 |
+| teacher19@alchemix-seed.test | Grade 9 - Charity | `SJTTDU` (expired) | 18 |
+| teacher19@alchemix-seed.test | Grade 9 - Newton | `7QLJSJ` (expired) | 22 |
+| teacher20@alchemix-seed.test | Grade 8 - Newton | `UN5LQP` | 21 |
+| teacher20@alchemix-seed.test | Grade 9 - Mabini | `UQ4T47` | 21 |
+| teacher20@alchemix-seed.test | Grade 8 - Sampaguita (archived) | `AV628F` (expired) | 11 |
 
 ## One student of each kind
 
 | Email | Name | Kind | Class |
 |---|---|---|---|
-| student0004@alchemix-seed.test | John Padilla | star | Grade 9 - Bonifacio |
-| student0001@alchemix-seed.test | Mae Gonzales | steady | Grade 9 - Bonifacio |
-| student0006@alchemix-seed.test | Isabella Dizon | struggling | Grade 9 - Bonifacio |
-| student0003@alchemix-seed.test | Ryan Sy | dormant | Grade 9 - Bonifacio |
-| student0029@alchemix-seed.test | Nicole Chua | new | Grade 10 - Newton |
-| student0133@alchemix-seed.test | Alyssa Salazar | pending request | → Grade 8 - Narra |
+| student0020@alchemix-seed.test | Miguel Fernandez | star | Grade 9 - Bonifacio |
+| student0001@alchemix-seed.test | Patricia Magbanua | steady | Grade 9 - Bonifacio |
+| student0008@alchemix-seed.test | Juan Magbanua | struggling | Grade 9 - Bonifacio |
+| student0003@alchemix-seed.test | Angelo Flores | dormant | Grade 9 - Bonifacio |
+| student0013@alchemix-seed.test | Danica Marquez | new | Grade 9 - Bonifacio |
+| student0130@alchemix-seed.test | Kyla Soriano | pending request | → Grade 10 - Emerald |
 
 Full roster (every student): `docs/SEED_DATA.md`.

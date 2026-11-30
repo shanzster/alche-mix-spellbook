@@ -67,6 +67,7 @@ import {
   lastActiveMillis,
   aggregateConceptTrouble,
   useClassAssignments,
+  assignmentsForLesson,
   saveQuiz,
   deleteQuiz,
   saveMission,
@@ -140,8 +141,12 @@ const TAB_KEYS: TeacherTab[] = [
 export const Route = createFileRoute("/teacher")({
   // The active tab lives in the URL so refresh keeps your place and Back
   // returns to the previous section instead of exiting the console.
-  validateSearch: (search: Record<string, unknown>): { tab?: TeacherTab } =>
-    TAB_KEYS.includes(search.tab as TeacherTab) ? { tab: search.tab as TeacherTab } : {},
+  // `lesson` carries a "build an assignment from this lesson" intent from the
+  // Lessons tab into the Quiz builder / Missions tab (cleared once consumed).
+  validateSearch: (search: Record<string, unknown>): { tab?: TeacherTab; lesson?: string } => ({
+    ...(TAB_KEYS.includes(search.tab as TeacherTab) ? { tab: search.tab as TeacherTab } : {}),
+    ...(typeof search.lesson === "string" && search.lesson ? { lesson: search.lesson } : {}),
+  }),
   component: () => (
     <RequireRole role="teacher">
       <TeacherConsole />
@@ -155,7 +160,70 @@ const fmtDate = (ms: number) =>
 
 /** Props every class-scoped tab receives — the selected class is owned by
  *  TeacherConsole so switching tabs never loses (or desyncs) the selection. */
-type TabProps = { classes: ClassInfo[]; classId: string | null; setClassId: (id: string) => void };
+type TabProps = {
+  classes: ClassInfo[];
+  classId: string | null;
+  setClassId: (id: string) => void;
+  /** Jump to another tab, optionally carrying a lesson to build from. */
+  goTo?: (tab: TeacherTab, lesson?: string) => void;
+  /** A lesson id handed over by the Lessons tab ("quiz/mission from this lesson"). */
+  fromLesson?: string;
+};
+
+/** "From lesson: …" chip on a quiz or mission card. */
+function LessonChip({ title }: { title: string }) {
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
+      style={{
+        color: "var(--color-gold)",
+        background: "color-mix(in oklab, var(--color-gold) 10%, transparent)",
+        border: "1px solid color-mix(in oklab, var(--color-gold) 30%, transparent)",
+      }}
+    >
+      <BookOpenText className="h-3 w-3 flex-shrink-0" />
+      <span className="truncate">From lesson: {title}</span>
+    </span>
+  );
+}
+
+/** "Based on lesson" picker shared by the quiz and mission editors. */
+function LessonPicker({
+  id,
+  lessons,
+  value,
+  onChange,
+}: {
+  id: string;
+  lessons: LessonDef[];
+  value: string;
+  onChange: (lessonId: string) => void;
+}) {
+  return (
+    <>
+      <label htmlFor={id} className="mb-1.5 block text-[11px] text-parchment/60">
+        Based on lesson{" "}
+        <span className="text-parchment/40">
+          (optional — students see the link on My Class and on the assignment)
+        </span>
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${FIELD_CLS} mb-4 w-full px-3 py-2.5 text-sm`}
+        style={fieldStyle}
+      >
+        <option value="">No lesson — a standalone assignment</option>
+        {lessons.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.title}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
 
 // ── Roster + join code for one class ────────────────────────────────────────
 // Adviser items 5–6: the code is regenerable and expires; students can be
@@ -1527,13 +1595,16 @@ const BLANK_QUESTION = (): QuizQuestion => ({
 function QuizEditor({
   classId,
   initial,
+  lessons,
   onDone,
 }: {
   classId: string;
   initial: QuizDef;
+  lessons: LessonDef[];
   onDone: () => void;
 }) {
   const [title, setTitle] = useState(initial.title);
+  const [lessonId, setLessonId] = useState(initial.lessonId ?? "");
   const [questions, setQuestions] = useState<QuizQuestion[]>(
     initial.questions.length
       ? initial.questions.map((q) => ({ ...q, choices: [...q.choices], hint: q.hint ?? "" }))
@@ -1554,7 +1625,7 @@ function QuizEditor({
     setError(null);
     setSaving(true);
     try {
-      await saveQuiz(classId, { ...initial, title, questions });
+      await saveQuiz(classId, { ...initial, title, questions, lessonId: lessonId || undefined });
       onDone();
     } catch (e) {
       console.error("saveQuiz failed:", e);
@@ -1571,6 +1642,13 @@ function QuizEditor({
       >
         <ChevronLeft className="h-3.5 w-3.5" /> Back to quizzes
       </button>
+
+      <LessonPicker
+        id={`quiz-lesson-${initial.id}`}
+        lessons={lessons}
+        value={lessonId}
+        onChange={setLessonId}
+      />
 
       <label
         htmlFor={`quiz-title-${initial.id}`}
@@ -1801,20 +1879,45 @@ function QuizResults({ quiz, students }: { quiz: QuizDef; students: StudentSnaps
   );
 }
 
-function QuizBuilderTab({ classes, classId, setClassId }: TabProps) {
+function QuizBuilderTab({ classes, classId, setClassId, goTo, fromLesson }: TabProps) {
   const [editing, setEditing] = useState<QuizDef | null>(null);
   const [seedTopic, setSeedTopic] = useState(CURRICULUM[0]?.id ?? "");
   const [confirmDelete, setConfirmDelete] = useState<QuizDef | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { quizzes, loading } = useClassAssignments(classId);
+  const { quizzes, lessons, loading } = useClassAssignments(classId);
   const roster = useRoster(classId);
   const { students } = useClassProfiles(roster);
+
+  // "Quiz from this lesson" (Lessons tab): open the editor pre-linked and
+  // titled after the lesson, then drop the intent from the URL.
+  useEffect(() => {
+    if (!fromLesson || loading) return;
+    const lesson = lessons.find((l) => l.id === fromLesson);
+    if (lesson) {
+      setEditing({
+        id: newAssignmentId("qz"),
+        title: `${lesson.title} — quiz`,
+        questions: [],
+        createdAt: Date.now(),
+        lessonId: lesson.id,
+      });
+    }
+    goTo?.("quizzes");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromLesson, loading]);
 
   if (classes.length === 0)
     return <p className="text-sm text-parchment/60">Create a class first to author quizzes.</p>;
 
   if (editing && classId)
-    return <QuizEditor classId={classId} initial={editing} onDone={() => setEditing(null)} />;
+    return (
+      <QuizEditor
+        classId={classId}
+        initial={editing}
+        lessons={lessons}
+        onDone={() => setEditing(null)}
+      />
+    );
 
   const startBlank = () =>
     setEditing({ id: newAssignmentId("qz"), title: "", questions: [], createdAt: Date.now() });
@@ -1903,6 +2006,11 @@ function QuizBuilderTab({ classes, classId, setClassId }: TabProps) {
                     {q.questions.length} question{q.questions.length === 1 ? "" : "s"} · created{" "}
                     {fmtDate(q.createdAt)}
                   </p>
+                  {q.lessonId && lessons.some((l) => l.id === q.lessonId) && (
+                    <div className="mt-1.5">
+                      <LessonChip title={lessons.find((l) => l.id === q.lessonId)!.title} />
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button
@@ -1959,14 +2067,17 @@ function QuizBuilderTab({ classes, classId, setClassId }: TabProps) {
 function MissionEditor({
   classId,
   initial,
+  lessons,
   onDone,
 }: {
   classId: string;
   initial: MissionDef;
+  lessons: LessonDef[];
   onDone: () => void;
 }) {
   const [title, setTitle] = useState(initial.title);
   const [note, setNote] = useState(initial.note ?? "");
+  const [lessonId, setLessonId] = useState(initial.lessonId ?? "");
   const [targets, setTargets] = useState<MissionTarget[]>(initial.targets.map((t) => ({ ...t })));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1995,7 +2106,13 @@ function MissionEditor({
     setError(null);
     setSaving(true);
     try {
-      await saveMission(classId, { ...initial, title, note, targets });
+      await saveMission(classId, {
+        ...initial,
+        title,
+        note,
+        targets,
+        lessonId: lessonId || undefined,
+      });
       onDone();
     } catch (e) {
       console.error("saveMission failed:", e);
@@ -2012,6 +2129,13 @@ function MissionEditor({
       >
         <ChevronLeft className="h-3.5 w-3.5" /> Back to missions
       </button>
+
+      <LessonPicker
+        id={`mission-lesson-${initial.id}`}
+        lessons={lessons}
+        value={lessonId}
+        onChange={setLessonId}
+      />
 
       <label
         htmlFor={`mission-title-${initial.id}`}
@@ -2164,16 +2288,46 @@ function MissionEditor({
   );
 }
 
-function MissionsTab({ classes, classId, setClassId }: TabProps) {
+function MissionsTab({ classes, classId, setClassId, goTo, fromLesson }: TabProps) {
   const [editing, setEditing] = useState<MissionDef | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<MissionDef | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { missions, loading } = useClassAssignments(classId);
+  const { missions, lessons, loading } = useClassAssignments(classId);
+
+  // "Mission from this lesson": the checklist starts as the lesson's own
+  // practise-with modules, linked and titled after the lesson.
+  useEffect(() => {
+    if (!fromLesson || loading) return;
+    const lesson = lessons.find((l) => l.id === fromLesson);
+    if (lesson) {
+      const targets = (lesson.moduleIds ?? [])
+        .map((id) => moduleById(id))
+        .filter((m): m is NonNullable<typeof m> => !!m)
+        .map((m) => ({ moduleId: m.id, label: m.label, practiceKey: m.practiceKey }));
+      setEditing({
+        id: newAssignmentId("ms"),
+        title: `${lesson.title} — practice`,
+        note: "",
+        targets,
+        createdAt: Date.now(),
+        lessonId: lesson.id,
+      });
+    }
+    goTo?.("missions");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromLesson, loading]);
 
   if (classes.length === 0)
     return <p className="text-sm text-parchment/60">Create a class first to compose missions.</p>;
   if (editing && classId)
-    return <MissionEditor classId={classId} initial={editing} onDone={() => setEditing(null)} />;
+    return (
+      <MissionEditor
+        classId={classId}
+        initial={editing}
+        lessons={lessons}
+        onDone={() => setEditing(null)}
+      />
+    );
 
   return (
     <div>
@@ -2225,6 +2379,11 @@ function MissionsTab({ classes, classId, setClassId }: TabProps) {
                   {m.note ? (
                     <p className="text-xs text-parchment/60 mt-1 leading-relaxed">“{m.note}”</p>
                   ) : null}
+                  {m.lessonId && lessons.some((l) => l.id === m.lessonId) && (
+                    <div className="mt-1.5">
+                      <LessonChip title={lessons.find((l) => l.id === m.lessonId)!.title} />
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button
@@ -3062,8 +3221,8 @@ function BulletinTab({ classes, classId, setClassId }: TabProps) {
 // practise with it. Lands on the student's My Class page.
 const BLANK_LINK = (): LessonLink => ({ label: "", url: "" });
 
-function LessonsTab({ classes, classId, setClassId }: TabProps) {
-  const { lessons, loading } = useClassAssignments(classId);
+function LessonsTab({ classes, classId, setClassId, goTo }: TabProps) {
+  const { lessons, quizzes, missions, loading } = useClassAssignments(classId);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -3348,6 +3507,45 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
                       )}
                       {mods.length > 0 && <span>Practise: {mods.join(", ")}</span>}
                     </p>
+                    {/* Assignments built from this lesson, and the two ways to add one. */}
+                    {(() => {
+                      const linked = assignmentsForLesson(l.id, quizzes, missions);
+                      const names = [
+                        ...linked.quizzes.map((q) => `Quiz “${q.title}”`),
+                        ...linked.missions.map((m) => `Mission “${m.title}”`),
+                      ];
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-parchment/10 pt-3">
+                          <span className="text-[11px] text-parchment/55">
+                            {names.length
+                              ? `Assignments from this lesson: ${names.join(" · ")}`
+                              : "No assignment built from this lesson yet."}
+                          </span>
+                          <span className="ml-auto flex flex-wrap gap-2">
+                            <button
+                              onClick={() => goTo?.("quizzes", l.id)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
+                              style={{
+                                color: T_ACCENT,
+                                border: `1px solid color-mix(in oklab, ${T_ACCENT} 35%, transparent)`,
+                              }}
+                            >
+                              <Layers className="h-3 w-3" /> Quiz from this lesson
+                            </button>
+                            <button
+                              onClick={() => goTo?.("missions", l.id)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
+                              style={{
+                                color: T_ACCENT,
+                                border: `1px solid color-mix(in oklab, ${T_ACCENT} 35%, transparent)`,
+                              }}
+                            >
+                              <ListChecks className="h-3 w-3" /> Mission from this lesson
+                            </button>
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
                     <button
@@ -3498,12 +3696,16 @@ function TeacherConsole() {
   const { uid, profile } = useUserProfile();
   const navigate = useNavigate();
   // Tab lives in the URL (?tab=…): refresh keeps your place, Back works.
-  const { tab: tabParam } = Route.useSearch();
+  const { tab: tabParam, lesson: lessonParam } = Route.useSearch();
   const tab: TeacherTab = tabParam ?? "overview";
   // The mobile "More" sheet (the tabs past the five that fit the bottom bar).
   const [moreOpen, setMoreOpen] = useState(false);
-  const setTab = (t: TeacherTab) => {
-    void navigate({ to: "/teacher", search: t === "overview" ? {} : { tab: t } });
+  const setTab = (t: TeacherTab, lesson?: string) => {
+    void navigate({
+      to: "/teacher",
+      search: { ...(t === "overview" ? {} : { tab: t }), ...(lesson ? { lesson } : {}) },
+      ...(lesson ? {} : { replace: !!lessonParam }),
+    });
     setMoreOpen(false);
   };
   const { classes, loading: classesLoading } = useTeacherClasses(uid);
@@ -3691,13 +3893,30 @@ function TeacherConsole() {
                 <EvidenceTab classes={activeClasses} classId={classId} setClassId={setClassId} />
               )}
               {tab === "quizzes" && (
-                <QuizBuilderTab classes={activeClasses} classId={classId} setClassId={setClassId} />
+                <QuizBuilderTab
+                  classes={activeClasses}
+                  classId={classId}
+                  setClassId={setClassId}
+                  goTo={setTab}
+                  fromLesson={lessonParam}
+                />
               )}
               {tab === "missions" && (
-                <MissionsTab classes={activeClasses} classId={classId} setClassId={setClassId} />
+                <MissionsTab
+                  classes={activeClasses}
+                  classId={classId}
+                  setClassId={setClassId}
+                  goTo={setTab}
+                  fromLesson={lessonParam}
+                />
               )}
               {tab === "lessons" && (
-                <LessonsTab classes={activeClasses} classId={classId} setClassId={setClassId} />
+                <LessonsTab
+                  classes={activeClasses}
+                  classId={classId}
+                  setClassId={setClassId}
+                  goTo={setTab}
+                />
               )}
               {tab === "bulletin" && (
                 <BulletinTab classes={activeClasses} classId={classId} setClassId={setClassId} />

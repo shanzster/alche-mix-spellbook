@@ -16,7 +16,16 @@ import { RequireRole } from "../components/RequireRole";
 import { HubTabs } from "../components/HubTabs";
 import { ClassJoinCard } from "../components/ClassJoinCard";
 import { useUserProfile, type StudentProfile } from "../lib/profile";
-import { moduleById, useClassAssignments, type LessonDef, type AnnouncementDef } from "../lib/teacher";
+import {
+  assignmentsForLesson,
+  missionDone,
+  moduleById,
+  useClassAssignments,
+  type AnnouncementDef,
+  type LessonDef,
+  type MissionDef,
+  type QuizDef,
+} from "../lib/teacher";
 
 /**
  * My Class — the student's SCHOOL side of the app, separated from AlcheMix's
@@ -45,10 +54,24 @@ const cardStyle = {
 } as const;
 
 function fmtDate(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(ms).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-function SectionHead({ icon: Icon, color, title, sub }: { icon: typeof Users; color: string; title: string; sub: string }) {
+function SectionHead({
+  icon: Icon,
+  color,
+  title,
+  sub,
+}: {
+  icon: typeof Users;
+  color: string;
+  title: string;
+  sub: string;
+}) {
   return (
     <>
       <h2 className="mb-1 inline-flex items-center gap-2 font-ui text-lg font-medium">
@@ -59,7 +82,15 @@ function SectionHead({ icon: Icon, color, title, sub }: { icon: typeof Users; co
   );
 }
 
-function EmptyCard({ icon: Icon, title, desc }: { icon: typeof Users; title: string; desc: string }) {
+function EmptyCard({
+  icon: Icon,
+  title,
+  desc,
+}: {
+  icon: typeof Users;
+  title: string;
+  desc: string;
+}) {
   return (
     <div
       className="rounded-2xl px-5 py-10 text-center"
@@ -76,19 +107,42 @@ function EmptyCard({ icon: Icon, title, desc }: { icon: typeof Users; title: str
 }
 
 // ── A posted lesson ─────────────────────────────────────────────────────────
-function LessonCard({ lesson }: { lesson: LessonDef }) {
-  const paragraphs = lesson.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-  const modules = (lesson.moduleIds ?? []).map((id) => moduleById(id)).filter((m): m is NonNullable<typeof m> => !!m);
+function LessonCard({
+  lesson,
+  quizzes,
+  missions,
+  profile,
+}: {
+  lesson: LessonDef;
+  quizzes: QuizDef[];
+  missions: MissionDef[];
+  profile: StudentProfile | null;
+}) {
+  const paragraphs = lesson.body
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const modules = (lesson.moduleIds ?? [])
+    .map((id) => moduleById(id))
+    .filter((m): m is NonNullable<typeof m> => !!m);
+  // Assignments the teacher built from this lesson (QuizDef/MissionDef.lessonId).
+  const linked = assignmentsForLesson(lesson.id, quizzes, missions);
+  const results = profile?.assignmentResults ?? {};
+  const practice = profile?.practice ?? {};
   return (
     <article
       className="rounded-2xl p-5"
       style={{
         ...cardStyle,
-        ...(lesson.pinned ? { border: "1px solid color-mix(in oklab, var(--color-gold) 35%, transparent)" } : {}),
+        ...(lesson.pinned
+          ? { border: "1px solid color-mix(in oklab, var(--color-gold) 35%, transparent)" }
+          : {}),
       }}
     >
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="font-ui text-base font-semibold leading-snug text-spectral">{lesson.title}</h3>
+        <h3 className="font-ui text-base font-semibold leading-snug text-spectral">
+          {lesson.title}
+        </h3>
         <span className="text-[11px] text-parchment/50">
           {lesson.pinned && (
             <span className="mr-2 inline-flex items-center gap-1 uppercase tracking-[0.14em] text-gold">
@@ -135,12 +189,72 @@ function LessonCard({ lesson }: { lesson: LessonDef }) {
                 key={m.id}
                 to={m.route as "/app"}
                 className="rounded-full px-3 py-1 text-xs font-semibold text-spectral transition hover:-translate-y-px"
-                style={{ background: "color-mix(in oklab, var(--color-emerald-elixir) 10%, transparent)", border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 30%, transparent)" }}
+                style={{
+                  background: "color-mix(in oklab, var(--color-emerald-elixir) 10%, transparent)",
+                  border:
+                    "1px solid color-mix(in oklab, var(--color-emerald-elixir) 30%, transparent)",
+                }}
               >
                 {m.label} →
               </Link>
             ))}
           </div>
+        </div>
+      )}
+      {(linked.quizzes.length > 0 || linked.missions.length > 0) && (
+        <div className="mt-4">
+          <p className={`${LABEL} mb-1.5`}>Assignments for this lesson</p>
+          <ul className="space-y-1.5">
+            {linked.quizzes.map((q) => {
+              const r = results[q.id];
+              return (
+                <li key={q.id}>
+                  <Link
+                    to="/assignments"
+                    className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition hover:bg-teal/5"
+                    style={cardStyle}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 flex-shrink-0" style={{ color: GOLD }} />
+                      <span className="truncate font-ui font-medium text-spectral">{q.title}</span>
+                    </span>
+                    <span
+                      className="flex-shrink-0 font-ui text-xs"
+                      style={{ color: r ? TEAL : GOLD }}
+                    >
+                      {r ? `${r.score}/${r.outOf}` : "Take the quiz →"}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {linked.missions.map((m) => {
+              const done = m.targets.filter(
+                (t) => (practice[moduleById(t.moduleId)?.practiceKey ?? t.practiceKey] ?? 0) > 0,
+              ).length;
+              const complete = missionDone(m, practice);
+              return (
+                <li key={m.id}>
+                  <Link
+                    to="/assignments"
+                    className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition hover:bg-teal/5"
+                    style={cardStyle}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <ListChecks className="h-3.5 w-3.5 flex-shrink-0" style={{ color: WRAITH }} />
+                      <span className="truncate font-ui font-medium text-spectral">{m.title}</span>
+                    </span>
+                    <span
+                      className="flex-shrink-0 font-ui text-xs"
+                      style={{ color: complete ? TEAL : WRAITH }}
+                    >
+                      {complete ? "Complete" : `${done}/${m.targets.length}`}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </article>
@@ -153,7 +267,9 @@ function NoticeCard({ a }: { a: AnnouncementDef }) {
       className="rounded-2xl p-4"
       style={{
         ...cardStyle,
-        ...(a.pinned ? { border: "1px solid color-mix(in oklab, var(--color-gold) 35%, transparent)" } : {}),
+        ...(a.pinned
+          ? { border: "1px solid color-mix(in oklab, var(--color-gold) 35%, transparent)" }
+          : {}),
       }}
     >
       {a.pinned && (
@@ -171,8 +287,15 @@ function NoticeCard({ a }: { a: AnnouncementDef }) {
 function MyClassPage() {
   const { uid, profile, loading: profileLoading } = useUserProfile();
   const classId = profile?.classId ?? null;
-  const { lessons, announcements, quizzes, missions, className, teacherName, loading: classLoading } =
-    useClassAssignments(classId);
+  const {
+    lessons,
+    announcements,
+    quizzes,
+    missions,
+    className,
+    teacherName,
+    loading: classLoading,
+  } = useClassAssignments(classId);
   const loading = profileLoading || (classId != null && classLoading);
 
   const taken = (profile as StudentProfile | null)?.assignmentResults ?? {};
@@ -196,7 +319,10 @@ function MyClassPage() {
       <HubTabs active="class" className={className} />
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl py-14 text-sm text-parchment/60" style={cardStyle}>
+        <div
+          className="flex items-center justify-center gap-2 rounded-2xl py-14 text-sm text-parchment/60"
+          style={cardStyle}
+        >
           <Loader2 className="h-4 w-4 animate-spin" /> Consulting the class ledger…
         </div>
       ) : !classId ? (
@@ -225,23 +351,43 @@ function MyClassPage() {
                 {missions.length === 1 ? "mission" : "missions"}
               </p>
               <p className="mt-0.5 font-serif text-sm text-parchment/70">
-                {untaken > 0 ? `${untaken} ${untaken === 1 ? "quiz" : "quizzes"} not taken yet.` : "Nothing waiting — you're up to date."}
+                {untaken > 0
+                  ? `${untaken} ${untaken === 1 ? "quiz" : "quizzes"} not taken yet.`
+                  : "Nothing waiting — you're up to date."}
               </p>
             </div>
-            <span className="flex flex-shrink-0 items-center gap-1.5 text-sm font-semibold" style={{ color: TEAL }}>
+            <span
+              className="flex flex-shrink-0 items-center gap-1.5 text-sm font-semibold"
+              style={{ color: TEAL }}
+            >
               Open <Layers className="h-4 w-4" />
             </span>
           </Link>
 
           {/* Lessons */}
           <section>
-            <SectionHead icon={BookOpenText} color={GOLD} title="Lessons" sub={`What ${teacherName ?? "your teacher"} has posted for the class — pinned lessons stay on top.`} />
+            <SectionHead
+              icon={BookOpenText}
+              color={GOLD}
+              title="Lessons"
+              sub={`What ${teacherName ?? "your teacher"} has posted for the class — pinned lessons stay on top.`}
+            />
             {lessons.length === 0 ? (
-              <EmptyCard icon={BookOpenText} title="No lessons posted yet" desc="When your teacher posts a lesson — notes, a reading, a video, modules to practise — it appears here." />
+              <EmptyCard
+                icon={BookOpenText}
+                title="No lessons posted yet"
+                desc="When your teacher posts a lesson — notes, a reading, a video, modules to practise — it appears here."
+              />
             ) : (
               <div className="space-y-4">
                 {lessons.map((l) => (
-                  <LessonCard key={l.id} lesson={l} />
+                  <LessonCard
+                    key={l.id}
+                    lesson={l}
+                    quizzes={quizzes}
+                    missions={missions}
+                    profile={profile}
+                  />
                 ))}
               </div>
             )}
@@ -249,9 +395,18 @@ function MyClassPage() {
 
           {/* Noticeboard */}
           <section>
-            <SectionHead icon={Megaphone} color={TEAL} title="Noticeboard" sub="Short notices from your teacher." />
+            <SectionHead
+              icon={Megaphone}
+              color={TEAL}
+              title="Noticeboard"
+              sub="Short notices from your teacher."
+            />
             {announcements.length === 0 ? (
-              <EmptyCard icon={Megaphone} title="No notices" desc="Reminders and announcements from your teacher will show here." />
+              <EmptyCard
+                icon={Megaphone}
+                title="No notices"
+                desc="Reminders and announcements from your teacher will show here."
+              />
             ) : (
               <div className="space-y-3">
                 {announcements.map((a) => (
@@ -264,16 +419,33 @@ function MyClassPage() {
           {/* Missions at a glance */}
           {missions.length > 0 && (
             <section>
-              <SectionHead icon={ListChecks} color={WRAITH} title="Missions in progress" sub="Checklists of AlcheMix modules — practising a module ticks it off." />
+              <SectionHead
+                icon={ListChecks}
+                color={WRAITH}
+                title="Missions in progress"
+                sub="Checklists of AlcheMix modules — practising a module ticks it off."
+              />
               <ul className="grid gap-2 sm:grid-cols-2">
                 {missions.map((m) => {
                   const practice = profile?.practice ?? {};
-                  const done = m.targets.filter((t) => (practice[moduleById(t.moduleId)?.practiceKey ?? t.practiceKey] ?? 0) > 0).length;
+                  const done = m.targets.filter(
+                    (t) =>
+                      (practice[moduleById(t.moduleId)?.practiceKey ?? t.practiceKey] ?? 0) > 0,
+                  ).length;
                   return (
                     <li key={m.id}>
-                      <Link to="/assignments" className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm transition hover:bg-teal/5" style={cardStyle}>
-                        <span className="truncate font-ui font-medium text-spectral">{m.title}</span>
-                        <span className="flex-shrink-0 font-ui text-xs" style={{ color: done === m.targets.length ? TEAL : WRAITH }}>
+                      <Link
+                        to="/assignments"
+                        className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm transition hover:bg-teal/5"
+                        style={cardStyle}
+                      >
+                        <span className="truncate font-ui font-medium text-spectral">
+                          {m.title}
+                        </span>
+                        <span
+                          className="flex-shrink-0 font-ui text-xs"
+                          style={{ color: done === m.targets.length ? TEAL : WRAITH }}
+                        >
                           {done}/{m.targets.length}
                         </span>
                       </Link>

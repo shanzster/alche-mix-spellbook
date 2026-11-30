@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  BookOpenText,
   ClipboardList,
   CheckCircle2,
   Circle,
@@ -260,13 +261,28 @@ function TakeQuiz({
 }
 
 // ── Quiz list card ──────────────────────────────────────────────────────────
+/** "From lesson: …" — the lesson this assignment was built from, linking back to My Class. */
+function LessonLine({ title }: { title: string }) {
+  return (
+    <Link
+      to="/class"
+      className="mb-3 inline-flex max-w-full items-center gap-1.5 text-[11px] text-gold underline-offset-2 hover:underline"
+    >
+      <BookOpenText className="h-3 w-3 flex-shrink-0" />
+      <span className="truncate">From lesson: {title}</span>
+    </Link>
+  );
+}
+
 function QuizCard({
   quiz,
   profile,
+  lessonTitle,
   onStart,
 }: {
   quiz: QuizDef;
   profile: StudentProfile | null;
+  lessonTitle?: string;
   onStart: () => void;
 }) {
   const result = profile?.assignmentResults?.[quiz.id];
@@ -304,6 +320,7 @@ function QuizCard({
         {quiz.questions.length} question{quiz.questions.length === 1 ? "" : "s"}
         {result ? ` · best sent to your teacher` : " · not taken yet"}
       </p>
+      {lessonTitle && <LessonLine title={lessonTitle} />}
       <button
         onClick={onStart}
         className="btn-arcane btn-arcane-hover mt-auto justify-center text-sm"
@@ -326,9 +343,11 @@ function QuizCard({
 function MissionCard({
   mission,
   profile,
+  lessonTitle,
 }: {
   mission: MissionDef;
   profile: StudentProfile | null;
+  lessonTitle?: string;
 }) {
   const practice = profile?.practice ?? {};
   const rows = mission.targets.map((t) => {
@@ -355,6 +374,11 @@ function MissionCard({
           From your teacher: “{mission.note}”
         </p>
       ) : null}
+      {lessonTitle && (
+        <div className="mt-2">
+          <LessonLine title={lessonTitle} />
+        </div>
+      )}
 
       {/* Progress bar */}
       <div
@@ -416,8 +440,15 @@ function MissionCard({
 function AssignmentsPage() {
   const { uid, profile, loading: profileLoading } = useUserProfile();
   const classId = profile?.classId ?? null;
-  const { quizzes, missions, className, loading: classLoading } = useClassAssignments(classId);
+  const {
+    quizzes,
+    missions,
+    lessons,
+    className,
+    loading: classLoading,
+  } = useClassAssignments(classId);
   const [taking, setTaking] = useState<QuizDef | null>(null);
+  const lessonTitle = (id?: string) => (id ? lessons.find((l) => l.id === id)?.title : undefined);
 
   const loading = profileLoading || (classId != null && classLoading);
 
@@ -497,6 +528,7 @@ function AssignmentsPage() {
                         key={q.id}
                         quiz={q}
                         profile={profile}
+                        lessonTitle={lessonTitle(q.lessonId)}
                         onStart={() => setTaking(q)}
                       />
                     ))}
@@ -522,7 +554,12 @@ function AssignmentsPage() {
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {missions.map((m) => (
-                      <MissionCard key={m.id} mission={m} profile={profile} />
+                      <MissionCard
+                        key={m.id}
+                        mission={m}
+                        profile={profile}
+                        lessonTitle={lessonTitle(m.lessonId)}
+                      />
                     ))}
                   </div>
                 )}

@@ -528,11 +528,13 @@ function auditEntry(
   });
 }
 
-function buildQuizzes(classCreatedAt: number): ClassPlan["quizzes"] {
+function buildQuizzes(classCreatedAt: number, lessons: { id: string }[]): ClassPlan["quizzes"] {
   const topics = sample(CURRICULUM, rint(3, Math.min(5, CURRICULUM.length)));
   return topics.map((t, i) => ({
     id: `qz-seed-${t.id}-${i}`,
     title: `${t.title} — check-up`,
+    // About half the quizzes are "built from" one of the class's lessons.
+    ...(lessons.length && chance(0.55) ? { lessonId: pick(lessons).id } : {}),
     questions: t.concepts.map((c) => ({
       prompt: c.question.prompt,
       choices: c.question.choices,
@@ -543,10 +545,11 @@ function buildQuizzes(classCreatedAt: number): ClassPlan["quizzes"] {
   }));
 }
 
-function buildMissions(classCreatedAt: number) {
+function buildMissions(classCreatedAt: number, lessons: { id: string }[]) {
   const n = rint(2, 3);
   const out = [];
   for (let i = 0; i < n; i++) {
+    const lessonId = lessons.length && chance(0.6) ? pick(lessons).id : undefined;
     const mods = sample(
       MODULE_CATALOG.filter((m) => !["scanner", "identifier", "grimoire"].includes(m.id)),
       rint(2, 4),
@@ -571,6 +574,7 @@ function buildMissions(classCreatedAt: number) {
       ]),
       targets: mods.map((m) => ({ moduleId: m.id, label: m.label, practiceKey: m.practiceKey })),
       createdAt: jitterHours(classCreatedAt + (i + 2) * rint(4, 10) * DAY),
+      ...(lessonId ? { lessonId } : {}),
     });
   }
   return out;
@@ -1242,7 +1246,8 @@ function buildPlan(superUid: string, superEmail: string | null): Plan {
         const joinCode = regenerated ? code6() : id;
         const expired = chance(0.12);
         const grading = buildGrading();
-        const quizzes = buildQuizzes(classCreatedAt);
+        const lessons = buildLessons(classCreatedAt);
+        const quizzes = buildQuizzes(classCreatedAt, lessons);
         const cls: ClassPlan = {
           id,
           name,
@@ -1260,9 +1265,9 @@ function buildPlan(superUid: string, superEmail: string | null): Plan {
             archived,
             schoolId: school.id,
             quizzes,
-            missions: buildMissions(classCreatedAt),
+            missions: buildMissions(classCreatedAt, lessons),
             announcements: buildAnnouncements(classCreatedAt),
-            lessons: buildLessons(classCreatedAt),
+            lessons,
             grading: grading.config,
             seed: true,
           },

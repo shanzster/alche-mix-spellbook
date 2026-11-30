@@ -499,6 +499,13 @@ export interface QuizDef {
   questions: QuizQuestion[];
   /** Epoch millis (serverTimestamp can't live inside array elements). */
   createdAt: number;
+  /**
+   * The lesson this quiz was built from (`LessonDef.id`), when the teacher
+   * created it from a lesson (owner, 2026-12-01: "post lessons then create an
+   * assignment based on the lesson, interconnected"). Students see the link
+   * on My Class and on the quiz card; absent for standalone quizzes.
+   */
+  lessonId?: string;
 }
 
 /** One step of a mission checklist — denormalised so old missions survive catalog edits. */
@@ -517,6 +524,8 @@ export interface MissionDef {
   /** Ordered checklist. */
   targets: MissionTarget[];
   createdAt: number;
+  /** The lesson this mission was built from (`LessonDef.id`) — see QuizDef.lessonId. */
+  lessonId?: string;
 }
 
 /**
@@ -749,8 +758,12 @@ async function removeClassArrayItem(classId: string, field: string, id: string):
 
 /** Create or update a quiz on the class doc (strips empty hints — Firestore rejects `undefined`). */
 export async function saveQuiz(classId: string, quiz: QuizDef): Promise<void> {
+  // `lessonId` is omitted (never `undefined`) — Firestore rejects undefined
+  // inside array elements.
+  const { lessonId, ...rest } = quiz;
   const clean: QuizDef = {
-    ...quiz,
+    ...rest,
+    ...(lessonId ? { lessonId } : {}),
     title: quiz.title.trim(),
     questions: quiz.questions.map((q) => ({
       prompt: q.prompt.trim(),
@@ -767,8 +780,10 @@ export async function deleteQuiz(classId: string, quizId: string): Promise<void>
 }
 
 export async function saveMission(classId: string, mission: MissionDef): Promise<void> {
+  const { lessonId, ...rest } = mission;
   const clean: MissionDef = {
-    ...mission,
+    ...rest,
+    ...(lessonId ? { lessonId } : {}),
     title: mission.title.trim(),
     ...(mission.note?.trim() ? { note: mission.note.trim() } : { note: "" }),
   };
@@ -777,6 +792,18 @@ export async function saveMission(classId: string, mission: MissionDef): Promise
 
 export async function deleteMission(classId: string, missionId: string): Promise<void> {
   await removeClassArrayItem(classId, "missions", missionId);
+}
+
+/** The quizzes and missions the teacher built from one lesson. */
+export function assignmentsForLesson(
+  lessonId: string,
+  quizzes: QuizDef[],
+  missions: MissionDef[],
+): { quizzes: QuizDef[]; missions: MissionDef[] } {
+  return {
+    quizzes: quizzes.filter((q) => q.lessonId === lessonId),
+    missions: missions.filter((m) => m.lessonId === lessonId),
+  };
 }
 
 /** Create or update a class notice. Pinned flag omitted (not stored) when false. */

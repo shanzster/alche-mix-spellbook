@@ -2286,3 +2286,28 @@ positioned from the hovered/focused item's bounding box (mouse and keyboard).
 Verified by signing in as a seeded teacher in headless Chrome and hovering
 the third icon → "Gradebook" appears beside it.
 
+### Addendum — lessons ↔ assignments, interconnected
+
+Owner: "Teachers can post lessons then create an assignment based on the
+lesson, interconnected." `QuizDef` and `MissionDef` gain an optional
+**`lessonId`** (the `LessonDef.id` the assignment was built from; omitted,
+never `undefined`, inside the class-doc arrays). `assignmentsForLesson()`
+(lib/teacher.ts) resolves the links.
+
+- **Teacher · Lessons tab** — every lesson card lists the assignments built
+  from it and has **Quiz from this lesson** / **Mission from this lesson**.
+  Both jump to the builder via the URL (`/teacher?tab=quizzes&lesson=<id>`),
+  which opens the editor pre-linked and titled after the lesson — the mission
+  starts with the lesson's own practise-with modules as its checklist — then
+  drops the `lesson` param (replace, so Back is clean).
+- **Quiz builder / Missions** — a "Based on lesson" picker in both editors
+  (any lesson, or standalone); list cards carry a gold *From lesson: …* chip.
+- **Student · My Class** — each lesson card ends with *Assignments for this
+  lesson*: quizzes with their score or "Take the quiz →", missions with
+  done/total, all linking to Assignments. **Assignments** cards show *From
+  lesson: …* linking back to My Class.
+- Seeder: about half of the seeded quizzes and missions are linked to one of
+  their class's lessons. The live seed data was wiped and re-run so every
+  class doc carries the links (codes unchanged — `docs/SEED_CREDENTIALS.md`
+  stays the source of truth).
+

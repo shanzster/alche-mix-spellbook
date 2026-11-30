@@ -180,8 +180,9 @@ leave the working teacher tabs and refuse joins).
 Other fields: name, teacherId, teacherName, createdAt, **schoolId** (the owning
 school — stamped at creation; drives `useSchoolClasses`), **quizzes[]**
 (`QuizDef`: id, title, questions[{prompt, choices×4, answer, hint?}],
-createdAt-ms), **missions[]** (`MissionDef`: id, title, note?,
-targets[{moduleId, label, practiceKey}], createdAt-ms), **announcements[]**
+createdAt-ms, **lessonId?** — the lesson it was built from, 2026-12-01),
+**missions[]** (`MissionDef`: id, title, note?,
+targets[{moduleId, label, practiceKey}], createdAt-ms, **lessonId?**), **announcements[]**
 (`AnnouncementDef`: id, body, pinned?, createdAt-ms — the Bulletin; teacher
 writes via `saveAnnouncement`, students read them on `/class` (My Class),
 pinned first), **lessons[]** (`LessonDef`: id, title, body, links?[{label,
