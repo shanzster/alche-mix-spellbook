@@ -653,7 +653,7 @@ function ResultStep({
         </button>
         {!good && (
           <button onClick={onRetry} className="btn-ghost-arcane text-sm">
-            <RotateCcw className="h-4 w-4" /> Try {element.symbol} again
+            <RotateCcw className="h-4 w-4" /> Try {element.name} ({element.symbol}) again
           </button>
         )}
       </div>

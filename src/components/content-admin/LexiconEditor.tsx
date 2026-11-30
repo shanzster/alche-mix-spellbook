@@ -129,7 +129,6 @@ function TermForm({
               onChange={(e) => setTerm(e.target.value)}
               placeholder="Catalyst"
               className={INPUT}
-              disabled={!!initial && BUILTIN_IDS.has(initial.id)}
             />
           </Field>
           <Field label="Hover preview" hint="One or two sentences — what a student sees on hover.">
@@ -184,6 +183,10 @@ function TermForm({
             {initial ? "Apply to draft" : "Add to draft"}
           </button>
         </div>
+        <p className="mt-2 text-right text-[11px] text-parchment/50">
+          This only updates the draft — press <strong className="text-gold">Save</strong> in the bar
+          below to publish it to the Lexicon page.
+        </p>
       </div>
     </div>
   );
@@ -279,6 +282,10 @@ function WordForm({
           {initial ? "Apply to draft" : "Add to draft"}
         </button>
       </div>
+      <p className="mt-2 text-right text-[11px] text-parchment/50">
+        This only updates the draft — press <strong className="text-gold">Save</strong> in the bar
+        below to publish it to the Lexicon page.
+      </p>
     </div>
   );
 }

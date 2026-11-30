@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   collection,
   deleteDoc,
@@ -859,6 +859,33 @@ export async function deleteLesson(classId: string, id: string): Promise<void> {
 // ── Class analytics (Performance Matrix) ────────────────────────────────────
 
 /** One rostered student plus their live user doc (null until/unless it exists). */
+/**
+ * Self-heal (teacher side): a student who joined a class before the school
+ * stamp existed has no `schoolId`, so their school admin's directory never
+ * lists them (the directory query is `schoolId == …`, R2). The student's own
+ * next sign-in heals it too, but the teacher sees the roster first — so when
+ * a class with a school loads, stamp any rostered student still missing it.
+ * Approved teachers may write `schoolId` (firestore.rules). Best-effort.
+ */
+export function useHealSchoolStamps(
+  cls: Pick<ClassInfo, "id" | "schoolId"> | undefined,
+  students: StudentSnapshot[],
+): void {
+  const done = useRef(new Set<string>());
+  useEffect(() => {
+    const schoolId = cls?.schoolId;
+    if (!schoolId) return;
+    for (const s of students) {
+      if (!s.data || s.data.schoolId || s.data.role !== "student") continue;
+      if (done.current.has(s.uid)) continue;
+      done.current.add(s.uid);
+      updateDoc(doc(db, "users", s.uid), { schoolId }).catch((err) =>
+        console.warn("school stamp heal failed:", s.uid, err),
+      );
+    }
+  }, [cls?.id, cls?.schoolId, students]);
+}
+
 export interface StudentSnapshot {
   uid: string;
   name: string | null;

@@ -67,6 +67,7 @@ import {
   lastActiveMillis,
   aggregateConceptTrouble,
   useClassAssignments,
+  useHealSchoolStamps,
   assignmentsForLesson,
   saveQuiz,
   deleteQuiz,
@@ -2487,6 +2488,11 @@ function OverviewTab({ classes, classId, setClassId }: TabProps) {
   const { students, loading } = useClassProfiles(roster);
   const requests = useJoinRequests(classId);
   const evidence = useClassEvidence(roster);
+  // Stamp the school on legacy students so the school admin's directory sees them.
+  useHealSchoolStamps(
+    classes.find((c) => c.id === classId),
+    students,
+  );
 
   if (classes.length === 0)
     return <p className="text-sm text-parchment/60">Create a class first to see its overview.</p>;

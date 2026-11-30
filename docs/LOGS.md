@@ -2311,3 +2311,25 @@ never `undefined`, inside the class-doc arrays). `assignmentsForLesson()`
   class doc carries the links (codes unchanged — `docs/SEED_CREDENTIALS.md`
   stays the source of truth).
 
+### Addendum — four owner reports from the phone and the consoles
+
+1. **"Mobile view is not complete"** — chapter II was missing from the bottom
+   bar (and the desktop rail). Cause: `config/modules.hidden` still held
+   `/study` from a 2026-09-09 Curator-page test, and The Study is chapter II's
+   only page, so the whole chapter dropped out. Cleared the hidden list (data
+   fix). Reminder: the `config` write rule is still `allow write: if true`.
+2. **"Try Na again"** → the scavenger retry button now reads
+   "Try Sodium (Na) again" (`element.name (symbol)`).
+3. **School admin's Students shows 1 of 2** — two Grade 9 - Hope students
+   joined before the school stamp existed, so `users.schoolId` was empty and
+   the directory query (`schoolId ==`) never saw them. Stamped both with the
+   Admin SDK, and added `useHealSchoolStamps` (lib/teacher.ts, called from the
+   teacher Overview): when a class with a school loads, any rostered student
+   still missing the stamp gets it (approved teachers may write `schoolId`).
+4. **Lexicon overrides** — the term NAME is now editable when overriding a
+   built-in (the id stays, so the override still replaces the original). The
+   "added term didn't appear" report: nothing had been saved — `content/
+   lexicon` did not exist; "Apply to draft" only edits the draft and the bar
+   still read "Using defaults". Both dialogs now say so under the button
+   ("press Save in the bar below to publish").
+
