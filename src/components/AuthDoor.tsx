@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Mail, Lock, Eye, EyeOff, LogIn, School, ArrowRight, GraduationCap, FlaskConical, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, LogIn, School, ArrowRight, GraduationCap, FlaskConical, CheckCircle2, TimerOff } from "lucide-react";
 import { fetchRole, homeForRole, signInWithEmail, sendPasswordReset } from "../lib/auth";
+import { consumeIdleSignOutFlag, IDLE_MINUTES } from "../lib/session";
 import { AuthLayout } from "./AuthLayout";
 
 /**
@@ -20,6 +21,8 @@ export function AuthDoor({ educator = false }: { educator?: boolean }) {
   const [error, setError]       = useState("");
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSent, setResetSent] = useState("");
+  // Arrived here because the idle timer ended the last session? Say so once.
+  const [idledOut] = useState(() => consumeIdleSignOutFlag());
 
   const accent = educator ? "var(--color-gold)" : "var(--color-wraith)";
 
@@ -81,9 +84,26 @@ export function AuthDoor({ educator = false }: { educator?: boolean }) {
         </div>
       </div>
 
-      {/* New school students join with a class code — but a code is only ever
-          needed to REGISTER. Once they have an account they just sign in here
-          and land in their class, so this points at the sign-up door. */}
+      {idledOut && (
+        <p
+          role="status"
+          className="mb-5 flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm text-parchment/80"
+          style={{
+            background: "color-mix(in oklab, var(--color-gold) 9%, transparent)",
+            border: "1px solid color-mix(in oklab, var(--color-gold) 30%, transparent)",
+          }}
+        >
+          <TimerOff className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" aria-hidden />
+          <span>
+            <span className="font-semibold text-spectral">You were signed out</span> after {IDLE_MINUTES} minutes
+            without activity, to keep your account safe on a shared device. Sign in again to continue.
+          </span>
+        </p>
+      )}
+
+      {/* New school students register through the School Door (school code →
+          class code → account). A code is only ever needed to REGISTER: once
+          they have an account they sign in here and land in their class. */}
       {!educator && (
         <Link to="/school-signup"
           className="group mb-5 flex items-center gap-3 rounded-lg px-4 py-3 transition-all duration-200 hover:-translate-y-0.5"
@@ -93,8 +113,8 @@ export function AuthDoor({ educator = false }: { educator?: boolean }) {
           }}>
           <School className="h-5 w-5 flex-shrink-0 text-teal" />
           <span className="flex-1 text-sm">
-            <span className="font-semibold text-teal">New, with a class code?</span>{" "}
-            <span className="text-parchment/70">Join your class through the School Door when you sign up.</span>
+            <span className="font-semibold text-teal">New, with a school and class code?</span>{" "}
+            <span className="text-parchment/70">Register through the School Door — your teacher gives you both codes.</span>
           </span>
           <ArrowRight className="h-4 w-4 flex-shrink-0 text-teal transition-transform duration-200 group-hover:translate-x-0.5" />
         </Link>
@@ -186,9 +206,8 @@ function friendlyError(code: string): string {
     "auth/invalid-credential":    "Email or password is incorrect.",
     "auth/too-many-requests":     "Too many attempts. Please wait and try again.",
     "auth/network-request-failed":"Network error. Check your connection.",
-    "auth/popup-blocked":         "Popup was blocked. Allow popups for this site.",
     "auth/unauthorized-domain":   "This site's domain isn't authorized for sign-in yet. Contact the site admin.",
-    "auth/operation-not-allowed": "Google sign-in isn't enabled for this app yet. Contact the site admin.",
+    "auth/operation-not-allowed": "Email sign-in isn't enabled for this app yet. Contact the site admin.",
   };
   return map[code] ?? `Something went wrong. Please try again. (${code ?? "unknown error"})`;
 }

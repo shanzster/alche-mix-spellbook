@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Home,
+  CircleUser,
   Atom,
   Grid3x3,
   BookMarked,
@@ -35,14 +36,17 @@ import {
   ChevronRight,
   X,
   Fingerprint,
+  Users,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { signOut } from "../lib/auth";
 import { aiPing } from "../lib/ai";
 import { AskAlchemist } from "./AskAlchemist";
+import { AccountMenu } from "./AccountMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { Walkthrough } from "./Walkthrough";
 import { useHiddenModules } from "../lib/moduleVisibility";
+import { useIdleSignOut } from "../lib/session";
 
 // Log the AI self-test verdict to the browser console once per page load.
 // (The server caches the underlying Gemini call for 10 min — no quota burn.)
@@ -94,6 +98,11 @@ const CH_FIELD = "Field Work";
 // this list through config/modules (see lib/moduleVisibility).
 export const NAV: NavItem[] = [
   { to: "/app", label: "Home", icon: Home, chapter: CH_BENCH, primary: true },
+  // The school side of the book — what the TEACHER posts (lessons, notices,
+  // assignments). Kept apart from AlcheMix's own modules (reviewer 2026-11-28).
+  { to: "/class", label: "My Class", icon: Users, chapter: CH_BENCH, primary: true },
+  // The apprentice's own page — picture, name, account, tallies (2026-11-29).
+  { to: "/profile", label: "My Profile", icon: CircleUser, chapter: CH_BENCH },
   { to: "/cards", label: "Grimoire", icon: BookMarked, chapter: CH_BENCH, primary: true },
   { to: "/guide", label: "The Guide", icon: Compass, chapter: CH_BENCH },
   { to: "/starters", label: "Daily Starters", icon: Flame, chapter: CH_BENCH },
@@ -528,6 +537,10 @@ export function StudentShell({ title, children }: { title?: string; children: Re
     await signOut();
     navigate({ to: "/" });
   };
+  // Shared school computers: end the session after a long idle stretch and
+  // land on the sign-in door, which explains why (lib/session.ts).
+  const onIdleSignedOut = useCallback(() => navigate({ to: "/login" }), [navigate]);
+  useIdleSignOut(onIdleSignedOut);
   // The mobile home-bar mirrors the desktop rail: one orb per chapter, and
   // tapping a chapter opens the SAME flyout — as a bottom sheet of its pages.
   const mobileChapters = CHAPTERS.filter((ch) => nav.some((n) => n.chapter === ch));
@@ -546,17 +559,24 @@ export function StudentShell({ title, children }: { title?: string; children: Re
       <header className="glass-strong md:hidden fixed top-2 inset-x-2 z-40 flex items-center justify-between h-14 px-4 rounded-2xl">
         <Link to="/" className="flex items-center gap-2">
           <img src="/images/logo-outline.png" alt="" className="h-7 w-7 object-contain" />
-          <span className="font-ui font-medium text-sm tracking-[0.12em] truncate max-w-[46vw]">
+          <span className="font-ui font-medium text-sm tracking-[0.12em] truncate max-w-[38vw]">
             {title ?? "AlcheMix"}
           </span>
         </Link>
-        <ThemeToggle className="!h-8 !w-8" />
+        {/* Theme + the account menu (sign-out lives here on phones — there
+            was no way out of the app on mobile before). */}
+        <span className="flex items-center gap-1.5">
+          <ThemeToggle className="!h-8 !w-8" />
+          <AccountMenu compact />
+        </span>
       </header>
 
-      {/* Theme toggle in its original top-right position (adviser item 10).
-          Mobile keeps the one in its top bar; this is the desktop control. */}
-      <div className="fixed right-4 top-4 z-40 hidden md:block">
+      {/* Top-right controls (adviser item 10 kept the theme toggle here); the
+          account menu sits beside it so "who am I / sign out" is always one
+          click away, not hidden at the foot of the rail. */}
+      <div className="fixed right-4 top-4 z-40 hidden items-center gap-2 md:flex">
         <ThemeToggle />
+        <AccountMenu />
       </div>
 
       {/* ── Content ── */}

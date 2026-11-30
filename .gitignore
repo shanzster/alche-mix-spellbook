@@ -46,3 +46,8 @@ public/images/alchemix-hero-banner.png
 
 # Claude local settings
 .claude/settings.local.json
+
+# Firebase service-account keys (seeder) — never commit
+serviceAccount*.json
+scripts/serviceAccount*.json
+*firebase-adminsdk*.json

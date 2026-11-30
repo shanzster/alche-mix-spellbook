@@ -547,3 +547,33 @@ export async function registerForged(uid: string | null, forgedId: string): Prom
     console.error("registerForged failed:", err);
   }
 }
+
+// ── My Profile (2026-11-29) — the student's own identity edits ──────────────
+// Both are allowed by the owner clause of the users rule (anything except
+// grades/mastery/weightedScores/role/status). `photoURL` holds either the
+// Google photo URL set at signup or an inline data URL prepared by lib/avatar.
+
+/** Replace (or clear, with null) the profile picture. */
+export async function setProfilePhoto(uid: string | null, photoURL: string | null): Promise<void> {
+  if (!uid) return;
+  await updateDoc(doc(db, "users", uid), { photoURL });
+}
+
+/** Update the atomic name parts; `displayName` is recomposed from first + last. */
+export async function updateNameParts(
+  uid: string | null,
+  parts: { firstName: string; middleName: string; lastName: string },
+): Promise<void> {
+  if (!uid) return;
+  const firstName = parts.firstName.trim();
+  const middleName = parts.middleName.trim();
+  const lastName = parts.lastName.trim();
+  if (!firstName) throw new Error("A first name is required.");
+  const displayName = [firstName, lastName].filter(Boolean).join(" ");
+  await updateDoc(doc(db, "users", uid), {
+    firstName,
+    middleName: middleName || null,
+    lastName: lastName || null,
+    displayName,
+  });
+}

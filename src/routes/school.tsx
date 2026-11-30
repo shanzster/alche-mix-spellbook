@@ -48,6 +48,7 @@ import {
 import { useUserProfile, type StudentProfile } from "../lib/profile";
 import {
   getSchool,
+  ensureSchoolCodeLookup,
   updateSchool,
   useSchoolTeachers,
   createTeacherAccount,
@@ -2611,6 +2612,9 @@ function SchoolDashboard() {
         if (alive) {
           setSchool(s);
           setLoading(false);
+          // Keep the public school-code card (used by the School Door) in
+          // step with this school — self-heals schools created before it existed.
+          if (s) void ensureSchoolCodeLookup(s);
         }
       })
       .catch(() => {
@@ -3724,6 +3728,7 @@ function TeachersCard({ school, data }: { school: School; data: SchoolData }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -3821,6 +3826,10 @@ function TeachersCard({ school, data }: { school: School; data: SchoolData }) {
       setErr("Password must be at least 6 characters.");
       return;
     }
+    if (pw !== pw2) {
+      setErr("The two passwords don't match — retype the confirmation.");
+      return;
+    }
     setBusy(true);
     try {
       const res = await createTeacherAccount(
@@ -3834,6 +3843,7 @@ function TeachersCard({ school, data }: { school: School; data: SchoolData }) {
       setName("");
       setEmail("");
       setPw("");
+      setPw2("");
       setShowPw(false);
     } catch (e) {
       const code = (e as { code?: string } | null)?.code ?? "";
@@ -4074,6 +4084,35 @@ function TeachersCard({ school, data }: { school: School; data: SchoolData }) {
                   )}
                 </button>
               </div>
+            </div>
+            {/* Retype — a mistyped temporary password locks the teacher out
+                (reviewer 2026-11-28: "repeat pass upon creating"). */}
+            <div>
+              <label
+                htmlFor="t-pw2"
+                className="mb-1 block text-[11px] font-medium text-parchment/55"
+              >
+                Confirm password
+              </label>
+              <input
+                id="t-pw2"
+                type={showPw ? "text" : "password"}
+                autoComplete="new-password"
+                value={pw2}
+                onChange={(e) => setPw2(e.target.value)}
+                placeholder="Retype the password"
+                aria-invalid={!!pw2 && pw2 !== pw}
+                className={INPUT_CLS}
+                style={{
+                  ...(inputStyle ?? {}),
+                  ...(pw2 && pw2 !== pw
+                    ? { borderColor: "color-mix(in oklab, var(--color-crimson) 60%, transparent)" }
+                    : {}),
+                }}
+              />
+              {pw2 && pw2 !== pw && (
+                <p className="mt-1 text-[11px] text-crimson">Passwords don't match</p>
+              )}
             </div>
           </div>
           {err && (

@@ -34,6 +34,8 @@ import {
   BookMarked,
   Megaphone,
   Pin,
+  BookOpenText,
+  Link2,
   MoreHorizontal,
   UserX,
 } from "lucide-react";
@@ -76,6 +78,9 @@ import {
   moduleById,
   saveAnnouncement,
   deleteAnnouncement,
+  saveLesson,
+  deleteLesson,
+  validateLesson,
   todayKey,
   starterStreakState,
   activeTodayCount,
@@ -92,7 +97,10 @@ import {
   type MissionDef,
   type MissionTarget,
   type AnnouncementDef,
+  type LessonDef,
+  type LessonLink,
 } from "../lib/teacher";
+import { getSchool } from "../lib/schools";
 import {
   useClassEvidence,
   reviewEvidence,
@@ -112,6 +120,7 @@ type TeacherTab =
   | "evidence"
   | "quizzes"
   | "missions"
+  | "lessons"
   | "bulletin";
 
 const TAB_KEYS: TeacherTab[] = [
@@ -124,6 +133,7 @@ const TAB_KEYS: TeacherTab[] = [
   "evidence",
   "quizzes",
   "missions",
+  "lessons",
   "bulletin",
 ];
 
@@ -160,7 +170,7 @@ function JoinRequestsBlock({ cls }: { cls: ClassInfo }) {
     setBusy(r.uid);
     setError(null);
     try {
-      await acceptJoinRequest(cls.id, cls.name, r);
+      await acceptJoinRequest(cls.id, cls.name, r, cls.schoolId ?? null);
     } catch {
       setError("Could not accept the request — check your connection and try again.");
     } finally {
@@ -228,6 +238,65 @@ function JoinRequestsBlock({ cls }: { cls: ClassInfo }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The two codes a new student needs, plus a one-tap sign-up link carrying both. */
+function ShareCodes({ cls, code }: { cls: ClassInfo; code: string }) {
+  const [schoolCode, setSchoolCode] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!cls.schoolId) {
+      setSchoolCode(null);
+      return;
+    }
+    getSchool(cls.schoolId)
+      .then((s) => {
+        if (alive) setSchoolCode(s?.code ?? null);
+      })
+      .catch(() => {
+        if (alive) setSchoolCode(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [cls.schoolId]);
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const link = `${origin}/school-signup?${schoolCode ? `school=${schoolCode}&` : ""}code=${code}`;
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  return (
+    <div
+      className="mt-4 flex flex-col gap-2 rounded-xl px-4 py-3 text-xs sm:flex-row sm:items-center"
+      style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 55%, transparent)", border: "1px solid var(--color-border)" }}
+    >
+      <div className="flex-1 text-parchment/70">
+        <span className="font-ui font-semibold text-spectral">New students need both codes</span>
+        {" — "}
+        school{" "}
+        <span className="font-sans font-bold tracking-[0.2em] text-gold">{schoolCode ?? (cls.schoolId ? "…" : "none")}</span>
+        {" then class "}
+        <span className="font-sans font-bold tracking-[0.2em] text-teal">{code}</span>
+        {". Or send the sign-up link, which fills both in."}
+      </div>
+      <button
+        onClick={copyLink}
+        className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-teal transition hover:brightness-110"
+        style={{ border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 35%, transparent)" }}
+      >
+        {copied ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />} {copied ? "Copied" : "Copy sign-up link"}
+      </button>
     </div>
   );
 }
@@ -463,11 +532,14 @@ function ClassCard({ cls }: { cls: ClassInfo }) {
         </div>
       ) : (
         <p className="mt-4 text-xs text-parchment/55">
-          Share the code{" "}
-          <span className="text-teal font-sans font-bold tracking-[0.2em]">{code}</span> — students
-          enter it on their dashboard to enrol.
+          No students enrolled yet — share the codes below and accept their requests.
         </p>
       )}
+
+      {/* What to give students: BOTH codes (school → class), or one link that
+          carries both. The school code is the school admin's; the class code is
+          this class's. (Reviewer 2026-11-28: the two codes were confused.) */}
+      {!cls.archived && !expired && <ShareCodes cls={cls} code={code} />}
 
       {confirm?.kind === "regen" && (
         <ConfirmDialog
@@ -2860,7 +2932,7 @@ function BulletinTab({ classes, classId, setClassId }: TabProps) {
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
-          placeholder="Post a notice to the class — a reminder, a nudge, a word of encouragement. Students see it at the top of their Assignments page."
+          placeholder="Post a notice to the class — a reminder, a nudge, a word of encouragement. Students see it on their My Class page."
           className={`${FIELD_CLS} w-full resize-y px-3 py-2.5 text-sm`}
           style={fieldStyle}
         />
@@ -2901,7 +2973,7 @@ function BulletinTab({ classes, classId, setClassId }: TabProps) {
         <AuthorEmpty
           icon={Megaphone}
           title="No notices yet"
-          desc="Post a notice and the whole class sees it on their Assignments page — pinned notices stay on top."
+          desc="Post a notice and the whole class sees it on their My Class page — pinned notices stay on top."
         />
       ) : (
         <div className="space-y-3">
@@ -2958,7 +3030,7 @@ function BulletinTab({ classes, classId, setClassId }: TabProps) {
       {confirmDelete && classId && (
         <ConfirmDialog
           title="Delete this notice?"
-          body="Students will no longer see it on their Assignments page."
+          body="Students will no longer see it on their My Class page."
           confirmLabel="Delete notice"
           cardStyle={DIALOG_CARD}
           onConfirm={async () => {
@@ -2967,6 +3039,347 @@ function BulletinTab({ classes, classId, setClassId }: TabProps) {
               await deleteAnnouncement(classId, confirmDelete.id);
             } catch {
               setActionError("Could not delete the notice — check your connection and try again.");
+            }
+          }}
+          onClose={() => setConfirmDelete(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Lessons — the teacher's own teaching material, posted to the class ──────
+// Separate from AlcheMix's modules (reviewer 2026-11-28): a title, the lesson
+// text, outside links (slides, videos, DepEd PDFs) and the AlcheMix modules to
+// practise with it. Lands on the student's My Class page.
+const BLANK_LINK = (): LessonLink => ({ label: "", url: "" });
+
+function LessonsTab({ classes, classId, setClassId }: TabProps) {
+  const { lessons, loading } = useClassAssignments(classId);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [links, setLinks] = useState<LessonLink[]>([]);
+  const [moduleIds, setModuleIds] = useState<string[]>([]);
+  const [pinned, setPinned] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<LessonDef | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  if (classes.length === 0)
+    return <p className="text-sm text-parchment/60">Create a class first to post lessons.</p>;
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle("");
+    setBody("");
+    setLinks([]);
+    setModuleIds([]);
+    setPinned(false);
+    setActionError(null);
+  };
+  const startEdit = (l: LessonDef) => {
+    setEditingId(l.id);
+    setTitle(l.title);
+    setBody(l.body);
+    setLinks(l.links?.length ? l.links.map((x) => ({ ...x })) : []);
+    setModuleIds(l.moduleIds ?? []);
+    setPinned(!!l.pinned);
+    setActionError(null);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const toggleModule = (id: string) =>
+    setModuleIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const setLink = (i: number, patch: Partial<LessonLink>) =>
+    setLinks((cur) => cur.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  const save = async () => {
+    if (!classId) return;
+    const problem = validateLesson(title, body, links);
+    if (problem) {
+      setActionError(problem);
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    const existing = editingId ? lessons.find((l) => l.id === editingId) : null;
+    try {
+      await saveLesson(classId, {
+        id: existing?.id ?? newAssignmentId("ls"),
+        title,
+        body,
+        links,
+        moduleIds,
+        pinned,
+        createdAt: existing?.createdAt ?? Date.now(),
+      });
+      resetForm();
+    } catch {
+      setActionError("Could not save the lesson — check your connection and try again.");
+    }
+    setSaving(false);
+  };
+  const togglePin = async (l: LessonDef) => {
+    if (!classId) return;
+    setActionError(null);
+    try {
+      await saveLesson(classId, { ...l, pinned: !l.pinned });
+    } catch {
+      setActionError("Could not update the lesson — check your connection and try again.");
+    }
+  };
+
+  return (
+    <div>
+      <ClassPills classes={classes} classId={classId} onPick={setClassId} />
+
+      {/* Composer */}
+      <div ref={formRef} className="mb-6 rounded-2xl p-4 sm:p-5" style={cardStyle}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="font-ui text-[13px] font-semibold text-spectral">
+            {editingId ? "Edit lesson" : "Post a lesson"}
+          </p>
+          {editingId && (
+            <button onClick={resetForm} className="text-[11px] text-parchment/60 transition hover:text-spectral">
+              Cancel edit
+            </button>
+          )}
+        </div>
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="lesson-title" className="mb-1.5 block text-[11px] text-parchment/60">
+              Title
+            </label>
+            <input
+              id="lesson-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Week 3 — Ionic vs covalent bonding"
+              className={`${FIELD_CLS} w-full px-3 py-2.5 text-sm`}
+              style={fieldStyle}
+            />
+          </div>
+          <div>
+            <label htmlFor="lesson-body" className="mb-1.5 block text-[11px] text-parchment/60">
+              Lesson
+            </label>
+            <textarea
+              id="lesson-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={7}
+              placeholder="Write the lesson here — notes, the key ideas, what to read before class, homework. Leave a blank line between paragraphs."
+              className={`${FIELD_CLS} w-full resize-y px-3 py-2.5 text-sm`}
+              style={fieldStyle}
+            />
+          </div>
+
+          {/* Outside links */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[11px] text-parchment/60">Resources (links)</span>
+              <button
+                type="button"
+                onClick={() => setLinks((cur) => [...cur, BLANK_LINK()])}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal transition hover:text-spectral"
+              >
+                <Plus className="h-3 w-3" /> Add link
+              </button>
+            </div>
+            {links.length === 0 ? (
+              <p className="text-[11px] text-parchment/45">A slide deck, a video, a DepEd module PDF — anything with a web address.</p>
+            ) : (
+              <div className="space-y-2">
+                {links.map((l, i) => (
+                  <div key={i} className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={l.label}
+                      onChange={(e) => setLink(i, { label: e.target.value })}
+                      placeholder="Label (e.g. Slides)"
+                      aria-label={`Link ${i + 1} label`}
+                      className={`${FIELD_CLS} px-3 py-2 text-sm sm:w-44`}
+                      style={fieldStyle}
+                    />
+                    <input
+                      value={l.url}
+                      onChange={(e) => setLink(i, { url: e.target.value })}
+                      placeholder="https://…"
+                      aria-label={`Link ${i + 1} address`}
+                      className={`${FIELD_CLS} min-w-0 flex-1 px-3 py-2 text-sm`}
+                      style={fieldStyle}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLinks((cur) => cur.filter((_, j) => j !== i))}
+                      aria-label="Remove link"
+                      className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-parchment/55 transition hover:text-crimson"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* AlcheMix modules to practise with */}
+          <div>
+            <p className="mb-1.5 text-[11px] text-parchment/60">
+              Practise with these AlcheMix modules{" "}
+              <span className="text-parchment/40">(optional — students get a one-tap link)</span>
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {MODULE_CATALOG.map((m) => {
+                const on = moduleIds.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleModule(m.id)}
+                    aria-pressed={on}
+                    className="rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+                    style={
+                      on
+                        ? {
+                            color: "var(--color-emerald-elixir)",
+                            background: "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)",
+                            border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 40%, transparent)",
+                          }
+                        : { color: "var(--color-parchment)", border: "1px solid var(--color-border)" }
+                    }
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-parchment/70">
+              <input
+                type="checkbox"
+                checked={pinned}
+                onChange={(e) => setPinned(e.target.checked)}
+                style={{ accentColor: T_ACCENT }}
+              />{" "}
+              <Pin className="h-3.5 w-3.5" /> Pin to top
+            </label>
+            <button
+              onClick={save}
+              disabled={saving || !title.trim()}
+              className="btn-arcane btn-arcane-hover ml-auto disabled:opacity-60"
+            >
+              {saving ? (
+                "Saving…"
+              ) : editingId ? (
+                <>
+                  <Check className="h-4 w-4" /> Save changes
+                </>
+              ) : (
+                <>
+                  <BookOpenText className="h-4 w-4" /> Post lesson
+                </>
+              )}
+            </button>
+          </div>
+          {actionError && (
+            <p role="alert" className="text-xs text-crimson">
+              {actionError}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Posted lessons */}
+      {loading ? (
+        <LoadingPane label="Loading lessons…" />
+      ) : lessons.length === 0 ? (
+        <AuthorEmpty
+          icon={BookOpenText}
+          title="No lessons yet"
+          desc="Post a lesson and the class sees it on their My Class page — with your links and the modules to practise."
+        />
+      ) : (
+        <div className="space-y-3">
+          {lessons.map((l) => {
+            const mods = (l.moduleIds ?? []).map((id) => moduleById(id)?.label).filter(Boolean);
+            return (
+              <div key={l.id} className="rounded-2xl p-4" style={cardStyle}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {l.pinned && (
+                      <span className="mb-1 inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.14em] text-gold">
+                        <Pin className="h-3 w-3" /> Pinned
+                      </span>
+                    )}
+                    <h3 className="font-ui text-[15px] font-semibold text-spectral">{l.title}</h3>
+                    {l.body && (
+                      <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-parchment">
+                        {l.body}
+                      </p>
+                    )}
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-parchment/55">
+                      <span>{fmtDate(l.createdAt)}</span>
+                      {(l.links?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <Link2 className="h-3 w-3" /> {l.links!.length} {l.links!.length === 1 ? "link" : "links"}
+                        </span>
+                      )}
+                      {mods.length > 0 && <span>Practise: {mods.join(", ")}</span>}
+                    </p>
+                  </div>
+                  <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
+                    <button
+                      onClick={() => startEdit(l)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
+                      style={{ color: "var(--color-parchment)", border: "1px solid var(--color-border)" }}
+                    >
+                      <Pencil className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      onClick={() => togglePin(l)}
+                      aria-pressed={!!l.pinned}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
+                      style={{
+                        color: l.pinned ? "var(--color-gold)" : "var(--color-parchment)",
+                        border: `1px solid ${l.pinned ? "color-mix(in oklab, var(--color-gold) 35%, transparent)" : "var(--color-border)"}`,
+                      }}
+                    >
+                      <Pin className="h-3 w-3" /> {l.pinned ? "Unpin" : "Pin"}
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(l)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
+                      style={{
+                        color: "var(--color-crimson)",
+                        border: "1px solid color-mix(in oklab, var(--color-crimson) 35%, transparent)",
+                      }}
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {confirmDelete && classId && (
+        <ConfirmDialog
+          title="Delete this lesson?"
+          body="Students will no longer see it on their My Class page."
+          confirmLabel="Delete lesson"
+          cardStyle={DIALOG_CARD}
+          onConfirm={async () => {
+            setActionError(null);
+            try {
+              await deleteLesson(classId, confirmDelete.id);
+              if (editingId === confirmDelete.id) resetForm();
+            } catch {
+              setActionError("Could not delete the lesson — check your connection and try again.");
             }
           }}
           onClose={() => setConfirmDelete(null)}
@@ -3072,6 +3485,7 @@ function TeacherConsole() {
     { key: "evidence", label: "Evidence", short: "Evidence", icon: ScanSearch, primary: false },
     { key: "quizzes", label: "Quiz builder", short: "Quizzes", icon: Layers, primary: false },
     { key: "missions", label: "Missions", short: "Missions", icon: ListChecks, primary: false },
+    { key: "lessons", label: "Lessons", short: "Lessons", icon: BookOpenText, primary: false },
     { key: "bulletin", label: "Bulletin", short: "Bulletin", icon: Megaphone, primary: false },
   ] as const;
 
@@ -3234,6 +3648,9 @@ function TeacherConsole() {
               )}
               {tab === "missions" && (
                 <MissionsTab classes={activeClasses} classId={classId} setClassId={setClassId} />
+              )}
+              {tab === "lessons" && (
+                <LessonsTab classes={activeClasses} classId={classId} setClassId={setClassId} />
               )}
               {tab === "bulletin" && (
                 <BulletinTab classes={activeClasses} classId={classId} setClassId={setClassId} />

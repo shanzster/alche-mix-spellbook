@@ -1420,7 +1420,10 @@ function ItemColumn({
         id: newItemId(component),
         label: label.trim(),
         total: t,
-        topic: topic.trim() || undefined,
+        // Only include `topic` when set: the Firestore client rejects an
+        // explicit `undefined`, which made every topic-less item fail with
+        // "Couldn't save" (found in the 2026-11-30 end-to-end run).
+        ...(topic.trim() ? { topic: topic.trim() } : {}),
       }),
     );
     setLabel("");

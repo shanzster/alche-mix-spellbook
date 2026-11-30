@@ -25,7 +25,10 @@
 | Feature | Route / file | Data touchpoints |
 |---|---|---|
 | Sign up / login (email+password, Google popup) | `/login`, `/signup` · `src/lib/auth.ts` | Firebase Auth **D1**; creates/merges `users/{uid}` **D2**; email signups go **verify-before-create** via `src/lib/email-verify.ts` → Brevo (**E7**) — stateless (HMAC token, no store), account only created after the 6-digit code checks out |
-| School Door (class-code signup; `/school-login` is retired — it `beforeLoad`-redirects to `/login`) | `/school-signup` · `src/components/SchoolDoor.tsx` | Firebase Auth **D1**; live code lookup on `classes/{CODE}` **D4**; **request-based** enrolment — `requestToJoinClass` writes `classes/{ID}/requests/{uid}` **D13** + stamps `users/{uid}.pendingClassId/.pendingClassName`. The roster entry **D5** + `classId/className` stamp happen later, when the teacher accepts (`acceptJoinRequest`). |
+| School Door (three-step signup: **school code → class code → account**; `/school-login` is retired — it `beforeLoad`-redirects to `/login`) | `/school-signup` · `src/components/SchoolDoor.tsx` | Firebase Auth **D1**; step 1 resolves the SCHOOL code on the public lookup `schoolCodes/{CODE}` **D18**; step 2 resolves the class code on `classes/{CODE}` **D4** and rejects a class whose `schoolId` differs; step 3 creates the account with `schoolId` + `schoolName` stamped, then **request-based** enrolment — `requestToJoinClass` writes `classes/{ID}/requests/{uid}` **D13** + stamps `users/{uid}.pendingClassId/.pendingClassName` **and `schoolId`** (2026-11-28). The roster entry **D5** + `classId/className` stamp happen when the teacher accepts (`acceptJoinRequest`, which re-stamps `schoolId`). Share link `?school=…&code=…` prefills both codes. |
+| Account menu + idle sign-out | `src/components/AccountMenu.tsx`, `src/lib/session.ts` | no store — Firebase Auth **D1** sign-out after 45 idle minutes (`useIdleSignOut` in the student shell); a sessionStorage flag (**D8**) tells `/login` to show the "signed out for inactivity" notice once |
+| Site content CMS (landing/about copy, plan tiers, lexicon edits) | `/admin` → Content · `src/lib/content.ts`, `src/components/content-admin/*` | reads/writes `content/{key}` **D17**; public pages read it live with `CONTENT_DEFAULTS` as the fallback |
+| My Profile (picture, name, account facts, tallies) | `/profile` · `src/routes/profile.tsx`, `src/lib/avatar.ts` | writes `users/{uid}.photoURL` (inline ≤48 KB JPEG data URL or null) and `firstName/middleName/lastName/displayName` **D1**; reads D1 + `schools` D11 for the school name |
 | Role gating (student / teacher / admin) | `src/lib/auth.ts`, `src/lib/admin.ts` | reads `users/{uid}.role`, `.status`; admin allowlist is hardcoded (`ADMIN_EMAILS`) |
 | Teacher ID + face-match verification | `/teacher` onboarding · `src/lib/admin.ts`, `src/lib/facematch.ts` | writes `verifications/{uid}` **D7** (downscaled ID + selfie JPEGs as data URLs); admin approval flips `users/{uid}.status` |
 | Admin console (full user + class + school CRUD, verification review) | `/admin` · `src/lib/admin.ts` | reads/writes **D2**, **D4**, **D7**, **D11**; audits to **D14** |
@@ -89,7 +92,9 @@ grades) and most persist best game runs to `users/{uid}.trials.*` via
 | Feature | Route / file | Data touchpoints |
 |---|---|---|
 | Class creation + join codes | `/teacher` · `src/lib/teacher.ts` | creates `classes/{CODE}` **D4** (the join code IS the doc id) |
-| Student joins a class | `/app` join dialog · School Door (`/school-signup`, `/school-login`) | enrolment is **request → teacher accept**: `acceptJoinRequest` writes the roster entry **D5** + stamps `users/{uid}.classId/.className`. `schoolId` is **not** stamped at accept (the teacher can't write it per rules) — the student acquires it via the `ensureUserProfile` **self-heal on their next sign-in** (reads `classes/{classId}.schoolId`), which is what makes them visible to the school admin. (`joinClass()` stamps all three incl. `schoolId` but is currently **unused** — the live path is request/accept.) |
+| Student joins a class | `/app` + `/class` join card (`ClassJoinCard`) · School Door (`/school-signup`) | enrolment is **request → teacher accept**: `requestToJoinClass` stamps `pendingClassId/.pendingClassName` **and `schoolId`** (student's own write, from `classes/{id}.schoolId`); `acceptJoinRequest` writes the roster entry **D5** + stamps `users/{uid}.classId/.className/.schoolId` (the teacher update rule now allows `schoolId`, 2026-11-28). The `ensureUserProfile` sign-in self-heal remains as a backstop for legacy students. (`joinClass()` is still unused — the live path is request/accept.) |
+| **My Class** (student) | `/class` · `src/routes/class.tsx` | reads class doc **D4** (`lessons`, `announcements`, `quizzes`/`missions` counts, `name`, `teacherName`) + own profile **D2** (`assignmentResults`, `practice`); writes nothing except through the join card |
+| **Lessons** (teacher posts teaching material) | `/teacher` → Lessons · `/class` | writes `classes/{id}.lessons[]` **D4** (`LessonDef`: id, title, body, links?[{label,url}], moduleIds?[], pinned?, createdAt-ms, updatedAt-ms); students read on `/class` |
 | Gradebook — DepEd weighted (WW/PT/QA, 4 quarters, auto-computed) | `/teacher` · `src/lib/grading.ts`, `src/components/WeightedGradebook.tsx` | per-class config (component weights + per-quarter score items with optional topic tag) on `classes/{id}.grading` **D4**; per-student raw marks on `users/{uid}.weightedScores[classId][Qn][itemId]` **D2**; quarterly grade (DepEd transmutation, floor 60) + final (avg of quarters) are computed, never stored. Legacy `.grades`/`.mastery` (5 flat topics) retained on **D2** |
 | Class insights (AI analytics — weak areas, at-risk, recommendations) | `/teacher` → Gradebook · `src/lib/ai.ts` `aiClassInsights` | reads the computed grade stats (D2/D4), sends only aggregates to Gemini (**E3**); rule-based keyless fallback over the same numbers; nothing stored |
 | Quiz Builder (+ curriculum seeding, live results) | `/teacher` | quizzes stored as an **array field on the class doc** (`classes/{id}.quizzes[]`); results read from students' `assignmentResults` |
@@ -98,9 +103,9 @@ grades) and most persist best game runs to `users/{uid}.trials.*` via
 | Overview tab (class dashboard — active today, mastery pulse, needs-attention) | `/teacher` | read-only aggregate over roster **D5** + every student **D2** (+ pending join requests & evidence **D3**) |
 | Daily Starters tab (streak oversight / leaderboard) | `/teacher` | read-only over students' `starterStreak`, `starterHistory` **D2** |
 | Collections tab (Grimoire & Codex oversight) | `/teacher` | read-only over students' `grimoire`, `compounds`, `forged` **D2** |
-| Bulletin (teacher posts notices the class sees) | `/teacher` → `/assignments` | writes `classes/{id}.announcements[]` **D4**; students read them on `/assignments` |
+| Bulletin (teacher posts notices the class sees) | `/teacher` → `/class` | writes `classes/{id}.announcements[]` **D4**; students read them on **`/class`** (moved off `/assignments` 2026-11-28) |
 | Scavenger evidence review inbox | `/teacher` | reads/updates **D3** (`teacherApproved`) |
-| Assignments (student side) | `/assignments` | reads class doc **D4** (quizzes, missions, **announcements**); writes own `assignmentResults` |
+| Assignments (student side) | `/assignments` | reads class doc **D4** (quizzes, missions); writes own `assignmentResults`; links to `/class` for lessons + notices |
 
 ### 1.6 Cross-cutting
 
@@ -126,7 +131,7 @@ Owner: `src/lib/profile.ts` (`StudentProfile`). One doc per user, all roles.
 
 | Field | Type | Notes |
 |---|---|---|
-| uid, email, displayName, photoURL | scalars | mirrored from Auth |
+| uid, email, displayName, photoURL | scalars | mirrored from Auth at creation; `photoURL` may later be an inline JPEG data URL (≤48 KB, square 256 px) the student uploads on /profile; name parts + displayName editable there (2026-11-29) |
 | firstName, middleName, lastName, schoolName | string | from the signup form (`auth.ts`); `displayName` is composed from first+last |
 | createdAt | Timestamp | set on first profile write |
 | lastLoginAt | Timestamp | refreshed on every login (`auth.ts`); an allowed self-update key in the rules |
@@ -178,8 +183,11 @@ school — stamped at creation; drives `useSchoolClasses`), **quizzes[]**
 createdAt-ms), **missions[]** (`MissionDef`: id, title, note?,
 targets[{moduleId, label, practiceKey}], createdAt-ms), **announcements[]**
 (`AnnouncementDef`: id, body, pinned?, createdAt-ms — the Bulletin; teacher
-writes via `saveAnnouncement`, students read them at the top of `/assignments`,
-pinned first), and **grading** (the DepEd weighted-grading config written by
+writes via `saveAnnouncement`, students read them on `/class` (My Class),
+pinned first), **lessons[]** (`LessonDef`: id, title, body, links?[{label,
+url}], moduleIds?[] from `MODULE_CATALOG`, pinned?, createdAt-ms, updatedAt-ms —
+the teacher's own teaching material, `saveLesson`/`deleteLesson`; students read
+them on `/class`, pinned first; added 2026-11-28), and **grading** (the DepEd weighted-grading config written by
 `saveGradingConfig`, `lib/grading.ts` — `GradingConfig`: `weights{ww,pt,qa}` +
 `items` per Quarter×component of `GradeItem{id, label, total, topic?}`; students'
 raw marks live on `users/{uid}.weightedScores` **D2**, grades are computed).
@@ -289,6 +297,36 @@ and are restored from the downloaded file. Super-admin read/create/delete only;
 never updated (immutable). Export reads D2/D4/D7/D11/D14; restore writes back
 where rules allow (`schools` fully; `users`/`classes`/`verifications` merge
 existing docs — deleted docs can't be recreated from the client, by design).
+
+### D17 — Firestore `content/{key}` (site content — the CMS)
+Owner: `src/lib/content.ts`. One doc per key — `landing`, `about`, `plans`,
+`lexicon` — holding plain JSON (strings + arrays of small objects) that the
+public pages render: the landing copy (hero, the **trust strip** `trust[]`
+`{label, body}` + its eyebrow/title — 2026-11-29, the five-step journey, forge
+explainer, two doors), the About sections/colophon/privacy, the For-Schools
+plan tiers (`PlanTier{id, name, price, period, blurb, features[], highlight?,
+cta}` + `contactHref` + the deck **`calculator`** `{deckPrice, classroomPrice,
+schoolPrice (₱ | null), studentsPerDeck, note}` behind the For Schools deck
+calculator — 2026-12-01), and Lexicon edits (`terms[]`/`glossary[]` additions or
+overrides, `hiddenTermIds[]`/`hiddenWords[]`). `CONTENT_DEFAULTS` is the shipped
+copy, so a missing doc renders the full site; a stored doc is shallow-merged
+over it (arrays replaced wholesale). `updatedAt` serverTimestamp on save.
+Rules: `allow read: if true` (marketing pages are signed-out), write
+`isAdmin()` only. Edited from `/admin?tab=content`.
+
+### D18 — Firestore `schoolCodes/{CODE}` (public school-code lookup)
+Owner: `src/lib/schools.ts` (`resolveSchoolCodePublic`, `ensureSchoolCodeLookup`).
+Doc id = the 6-char SCHOOL code; `{schoolId, name, logoUrl, brandColor,
+updatedAt}` — the minimum the School Door needs to show "Your school: …"
+BEFORE an account exists (`schools` **D11** is signed-in-only). Written on
+`createSchool`, `regenerateSchoolCode` (old code's doc deleted) and branding
+saves; self-healed when a school admin or the super admin opens their console.
+Rules: `allow get: if true; allow list: if false` (no enumeration); writes by
+the super admin or a school admin for their own `schoolId`.
+
+> **Test data:** `scripts/seed.ts` (`npm run seed`, Admin SDK) populates every
+> store above with marked (`seed: true`, uid `seed-*`) records and removes them
+> with `--wipe`; it is the quickest way to see D2/D4/D5/D6/D7/D3/D14 fully shaped.
 
 ### D9 — Static in-code datasets (read-only "reference stores")
 Not databases, but they appear on DFDs as the content source every module

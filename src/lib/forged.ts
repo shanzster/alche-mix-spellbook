@@ -1,5 +1,5 @@
 // Forged cards — NEW cards introduced by Alche-mixing two cards together in
-// the AR scanner. Unlike the 12 physical base cards, these are earned digitally:
+// the AR scanner. Unlike the 20 physical base cards, these are earned digitally:
 // the mix ceremony reveals the card, and it gets registered to the student's
 // Grimoire (see profile.registerForged). Each forged card carries its own
 // printable face — its "itsura" — that the student can print from the Grimoire.
@@ -11,7 +11,7 @@
 //     data card generated as an inline SVG — no PNG asset needed, and the
 //     Grimoire's existing `<img src>` / print flow renders it unchanged.
 
-import { BASE_CARDS, combine, type MixResult } from "./cards";
+import { BASE_CARDS, RETIRED_CARDS, combine, type MixResult } from "./cards";
 
 export interface ForgedCard {
   /** Stable id stored in the profile's `forged` array. */
@@ -88,10 +88,16 @@ function mixCardImage(card: {
   const usesLines = card.uses ? wrapText(card.uses, 38, 3) : [];
 
   const nameSvg = nameLines
-    .map((l, i) => `<text x="300" y="${470 + i * 52}" text-anchor="middle" fill="#e8dcc0" font-family="Georgia, serif" font-size="42">${escapeXml(l)}</text>`)
+    .map(
+      (l, i) =>
+        `<text x="300" y="${470 + i * 52}" text-anchor="middle" fill="#e8dcc0" font-family="Georgia, serif" font-size="42">${escapeXml(l)}</text>`,
+    )
     .join("");
   const usesSvg = usesLines
-    .map((l, i) => `<text x="300" y="${628 + i * 36}" text-anchor="middle" fill="#e8dcc0" fill-opacity="0.75" font-family="system-ui, sans-serif" font-size="25">${escapeXml(l)}</text>`)
+    .map(
+      (l, i) =>
+        `<text x="300" y="${628 + i * 36}" text-anchor="middle" fill="#e8dcc0" fill-opacity="0.75" font-family="system-ui, sans-serif" font-size="25">${escapeXml(l)}</text>`,
+    )
     .join("");
   const hazardSvg = card.hazard
     ? `<text x="300" y="742" text-anchor="middle" fill="#f87171" font-family="system-ui, sans-serif" font-size="22" letter-spacing="3">⚠ ${escapeXml(card.hazard.toUpperCase())}</text>`
@@ -133,12 +139,15 @@ export function forgedFromMix(mix: MixResult): ForgedCard | undefined {
   };
 }
 
-// Pre-register every compound two of the 12 base cards can legally form, so a
+// Pre-register every compound two base cards can legally form, so a
 // `mix:<formula>` id read back from a student's profile ALWAYS resolves — the
-// Grimoire renders straight off FORGED_CARDS and needs no code changes.
-for (let i = 0; i < BASE_CARDS.length; i++) {
-  for (let j = i + 1; j < BASE_CARDS.length; j++) {
-    const forged = forgedFromMix(combine(BASE_CARDS[i], BASE_CARDS[j]));
+// Grimoire renders straight off FORGED_CARDS and needs no code changes. The
+// retired cards (the old deck's Iron) are included so ids forged before the
+// 20-card deck (`mix:FeO`…) keep resolving; nothing offers them for new mixes.
+const REGISTRY_CARDS = [...BASE_CARDS, ...RETIRED_CARDS];
+for (let i = 0; i < REGISTRY_CARDS.length; i++) {
+  for (let j = i + 1; j < REGISTRY_CARDS.length; j++) {
+    const forged = forgedFromMix(combine(REGISTRY_CARDS[i], REGISTRY_CARDS[j]));
     if (forged && !FORGED_CARDS.some((c) => c.id === forged.id)) FORGED_CARDS.push(forged);
   }
 }

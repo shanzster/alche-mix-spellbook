@@ -34,8 +34,10 @@ import {
   MoreHorizontal,
   ChevronDown,
   Building2,
+  PenLine,
 } from "lucide-react";
 import { RequireRole } from "../components/RequireRole";
+import { ContentAdmin } from "../components/content-admin/ContentAdmin";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { FlaskMark } from "../components/AlcheLoader";
 import { CodeChip, ConfirmDialog, pageWindow } from "../components/console-kit";
@@ -94,6 +96,7 @@ const TAB_KEYS = [
   "classes",
   "data",
   "audit",
+  "content",
 ] as const;
 type TabKey = (typeof TAB_KEYS)[number];
 
@@ -2716,6 +2719,7 @@ function AddAdminForm({ schoolId, onDone }: { schoolId: string; onDone?: () => v
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -2729,6 +2733,10 @@ function AddAdminForm({ schoolId, onDone }: { schoolId: string; onDone?: () => v
       setErr("Password must be at least 6 characters.");
       return;
     }
+    if (pw !== pw2) {
+      setErr("The two passwords don't match — retype the confirmation.");
+      return;
+    }
     setBusy(true);
     try {
       await createSchoolAdminAccount(schoolId, {
@@ -2739,6 +2747,7 @@ function AddAdminForm({ schoolId, onDone }: { schoolId: string; onDone?: () => v
       setName("");
       setEmail("");
       setPw("");
+      setPw2("");
       onDone?.();
     } catch (e) {
       const err = e as { code?: string; message?: string };
@@ -2750,7 +2759,7 @@ function AddAdminForm({ schoolId, onDone }: { schoolId: string; onDone?: () => v
 
   return (
     <div className="space-y-2">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Admin name" htmlFor={`admin-name-${schoolId}`}>
           <input
             id={`admin-name-${schoolId}`}
@@ -2774,10 +2783,24 @@ function AddAdminForm({ schoolId, onDone }: { schoolId: string; onDone?: () => v
           <input
             id={`admin-pw-${schoolId}`}
             type="password"
+            autoComplete="new-password"
             value={pw}
             onChange={(e) => setPw(e.target.value)}
             placeholder="Password (min 6)"
             className={INPUT}
+          />
+        </Field>
+        <Field label="Confirm password" htmlFor={`admin-pw2-${schoolId}`}>
+          <input
+            id={`admin-pw2-${schoolId}`}
+            type="password"
+            autoComplete="new-password"
+            value={pw2}
+            onChange={(e) => setPw2(e.target.value)}
+            placeholder="Retype the password"
+            aria-invalid={!!pw2 && pw2 !== pw}
+            className={INPUT}
+            style={pw2 && pw2 !== pw ? { borderColor: "color-mix(in oklab, var(--color-crimson) 60%, transparent)" } : undefined}
           />
         </Field>
       </div>
@@ -3134,6 +3157,7 @@ function SchoolCreateModal({ onClose }: { onClose: () => void }) {
   const [adminName, setAdminName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPw, setAdminPw] = useState("");
+  const [adminPw2, setAdminPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState<{ school: string; code: string; email: string } | null>(null);
@@ -3153,6 +3177,10 @@ function SchoolCreateModal({ onClose }: { onClose: () => void }) {
       setErr("Admin password must be at least 6 characters.");
       return;
     }
+    if (adminPw !== adminPw2) {
+      setErr("The two passwords don't match — retype the confirmation.");
+      return;
+    }
     setBusy(true);
     try {
       const { school } = await createSchoolWithAdmin({
@@ -3167,6 +3195,7 @@ function SchoolCreateModal({ onClose }: { onClose: () => void }) {
       setAdminName("");
       setAdminEmail("");
       setAdminPw("");
+      setAdminPw2("");
     } catch (e) {
       const err = e as { code?: string; message?: string };
       setErr(friendlyAuthError(err?.code) ?? err?.message ?? "Couldn't create the school.");
@@ -3207,10 +3236,23 @@ function SchoolCreateModal({ onClose }: { onClose: () => void }) {
         <Field label="Password">
           <input
             type="password"
+            autoComplete="new-password"
             value={adminPw}
             onChange={(e) => setAdminPw(e.target.value)}
             placeholder="Min. 6 characters"
             className={INPUT}
+          />
+        </Field>
+        <Field label="Confirm password">
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={adminPw2}
+            onChange={(e) => setAdminPw2(e.target.value)}
+            placeholder="Retype the password"
+            aria-invalid={!!adminPw2 && adminPw2 !== adminPw}
+            className={INPUT}
+            style={adminPw2 && adminPw2 !== adminPw ? { borderColor: "color-mix(in oklab, var(--color-crimson) 60%, transparent)" } : undefined}
           />
         </Field>
 
@@ -3683,6 +3725,7 @@ function AdminConsole() {
     { key: "classes" as TabKey, label: "Classes", icon: BookOpen },
     { key: "data" as TabKey, label: "Data & Backups", icon: Database },
     { key: "audit" as TabKey, label: "Audit log", icon: ScrollText },
+    { key: "content" as TabKey, label: "Content", icon: PenLine },
   ];
 
   const handleSignOut = async () => {
@@ -3922,6 +3965,7 @@ function AdminConsole() {
           )}
           {tab === "data" && <DataTab />}
           {tab === "audit" && <AuditTab />}
+          {tab === "content" && <ContentAdmin />}
         </div>
       </main>
     </div>

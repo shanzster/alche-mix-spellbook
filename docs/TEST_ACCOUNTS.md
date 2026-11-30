@@ -10,6 +10,14 @@
 > and confirm `firebase deploy --only firestore:rules` actually ran. These do
 > **not** affect local testing with the accounts below.
 
+## 🌱 Bulk test data — `npm run seed` (2026-12-01)
+
+Hundreds of realistic accounts in one go: `npm run seed` (needs a Firebase
+service-account key at `scripts/serviceAccount.json`). It prints the logins and
+writes `docs/SEED_CREDENTIALS.md` (the one password + every code) and the
+full roster `docs/SEED_DATA.md`; every seeded password is `Seed12345!`; `npm run seed:wipe` removes it all. Details at the top of
+`scripts/seed.ts`.
+
 ## ✅ Ready now — seeded accounts (created 2026-10-14)
 
 These three accounts already exist in the live `alchemix-grimoire` project with
@@ -134,8 +142,11 @@ Fully self-serve — two doors:
 - **Open signup:** `/signup` → enter name + email + password → **verify the
   emailed code** → lands in the student hub `/app`. Suggested test email:
   `alchemix.student@gmail.com` (use a real inbox).
-- **Class-code door:** `/school-signup` → students join a class with the
-  **teacher's join code** from step 3 above.
+- **School Door (three steps):** `/school-signup` → **school code** (the test
+  school's is `LSBTST`) → **class code** (the teacher's join code from step 3;
+  it must belong to that school) → email + password → a join request goes to
+  the teacher. The teacher's Classes tab has a "Copy sign-up link" button that
+  fills both codes (`/school-signup?school=LSBTST&code=…`).
 
 What to test: do a couple of modules, then confirm the teacher's **Mission**
 items tick off (they complete from real practice counters), and that a taken

@@ -33,6 +33,8 @@ export interface ClassInfo {
   /** When the active code stops admitting students (null = never, legacy). */
   joinCodeExpiresAt?: Timestamp | null;
   archived?: boolean;
+  /** The school this class belongs to (multi-tenant). Absent on legacy classes. */
+  schoolId?: string | null;
 }
 
 /** How long a freshly issued join code admits students. */
@@ -298,9 +300,14 @@ export async function requestToJoinClass(
     email: student.email,
     requestedAt: serverTimestamp(),
   });
+  // Stamp the school at REQUEST time (the student writes their own doc), so
+  // the school admin's directory sees the student immediately instead of on
+  // their next sign-in (2026-11-25 simulator finding; reviewer 2026-11-28:
+  // "not connected sila").
   await updateDoc(doc(db, "users", student.uid), {
     pendingClassId: cls.id,
     pendingClassName: cls.name,
+    ...(cls.schoolId ? { schoolId: cls.schoolId } : {}),
   });
   return res;
 }
@@ -341,6 +348,7 @@ export async function acceptJoinRequest(
   classId: string,
   className: string,
   req: JoinRequest,
+  schoolId?: string | null,
 ): Promise<void> {
   const batch = writeBatch(db);
   batch.set(doc(db, "classes", classId, "roster", req.uid), {
@@ -352,6 +360,9 @@ export async function acceptJoinRequest(
   batch.update(doc(db, "users", req.uid), {
     classId,
     className,
+    // The teacher may stamp schoolId (rules) — the student is connected to
+    // the school the moment they are accepted.
+    ...(schoolId ? { schoolId } : {}),
     pendingClassId: null,
     pendingClassName: null,
   });
@@ -511,16 +522,45 @@ export interface MissionDef {
 /**
  * A class notice. Lives on the class doc exactly like quizzes/missions, so the
  * same Firestore rules apply (owning teacher writes; `allow get` lets the
- * enrolled student read). Pinned notices sort to the top on the student side.
+ * enrolled student read). Shown on the student's My Class page (/class);
+ * pinned notices sort to the top.
  */
 export interface AnnouncementDef {
   id: string;
   /** The notice body (plain text). */
   body: string;
-  /** Pinned notices show first on the student's Assignments page. */
+  /** Pinned notices show first on the student's My Class page. */
   pinned?: boolean;
   /** Epoch millis (serverTimestamp can't live inside array elements). */
   createdAt: number;
+}
+
+/**
+ * A LESSON the teacher posts to the class — the general teaching material
+ * that is NOT AlcheMix's own content (reviewer, 2026-11-28: "hiwalay ung
+ * general lesson posted by teacher from alchemix itself"; "lesson posted by
+ * teacher wala"). Lives on the class doc like quizzes/missions/notices and
+ * shows on the student's My Class page (/class). Plain text body, optional
+ * outside links, optional AlcheMix modules to open alongside the lesson.
+ */
+export interface LessonLink {
+  label: string;
+  url: string;
+}
+export interface LessonDef {
+  id: string;
+  title: string;
+  /** The lesson text (plain text; blank lines separate paragraphs). */
+  body: string;
+  /** Outside resources — a slide deck, a video, a DepEd module PDF. */
+  links?: LessonLink[];
+  /** AlcheMix module ids (MODULE_CATALOG) to practise with this lesson. */
+  moduleIds?: string[];
+  /** Pinned lessons sort to the top of My Class. */
+  pinned?: boolean;
+  /** Epoch millis (serverTimestamp can't live inside array elements). */
+  createdAt: number;
+  updatedAt?: number;
 }
 
 /** A module a mission can point at. `practiceKey` matches what the module logs via `logPractice`. */
@@ -612,18 +652,37 @@ export function validateMission(title: string, targets: MissionTarget[]): string
  * Live quizzes + missions from one class doc. Works for the teacher console
  * AND the student assignments page (rules allow any signed-in user to read).
  */
+/**
+ * Is a mission complete for this student? One rule for the hub badge and the
+ * Assignments page: every target's module has been practised at least once.
+ * The catalog's practiceKey wins over the denormalised one on the mission
+ * (so a renamed key doesn't strand old missions); an empty mission is never
+ * "done".
+ */
+export function missionDone(mission: MissionDef, practice: Record<string, number>): boolean {
+  if (mission.targets.length === 0) return false;
+  return mission.targets.every((t) => {
+    const key = moduleById(t.moduleId)?.practiceKey ?? t.practiceKey;
+    return (practice[key] ?? 0) > 0;
+  });
+}
+
 export function useClassAssignments(classId: string | null) {
   const [quizzes, setQuizzes] = useState<QuizDef[]>([]);
   const [missions, setMissions] = useState<MissionDef[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementDef[]>([]);
+  const [lessons, setLessons] = useState<LessonDef[]>([]);
   const [className, setClassName] = useState<string | null>(null);
+  const [teacherName, setTeacherName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!classId) {
       setQuizzes([]);
       setMissions([]);
       setAnnouncements([]);
+      setLessons([]);
       setClassName(null);
+      setTeacherName(null);
       setLoading(false);
       return;
     }
@@ -641,12 +700,14 @@ export function useClassAssignments(classId: string | null) {
             .sort((a, b) => b.createdAt - a.createdAt),
         );
         // Pinned first, then newest — the order both the teacher and student see.
+        const pinnedFirst = <T extends { pinned?: boolean; createdAt: number }>(a: T, b: T) =>
+          Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt;
         setAnnouncements(
-          ((data?.announcements as AnnouncementDef[]) ?? [])
-            .slice()
-            .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt),
+          ((data?.announcements as AnnouncementDef[]) ?? []).slice().sort(pinnedFirst),
         );
+        setLessons(((data?.lessons as LessonDef[]) ?? []).slice().sort(pinnedFirst));
         setClassName((data?.name as string) ?? null);
+        setTeacherName((data?.teacherName as string | null) ?? null);
         setLoading(false);
       },
       (err) => {
@@ -655,7 +716,7 @@ export function useClassAssignments(classId: string | null) {
       },
     );
   }, [classId]);
-  return { quizzes, missions, announcements, className, loading };
+  return { quizzes, missions, announcements, lessons, className, teacherName, loading };
 }
 
 /** Read-modify-write one array field on the class doc (create or replace by
@@ -731,6 +792,41 @@ export async function saveAnnouncement(classId: string, a: AnnouncementDef): Pro
 
 export async function deleteAnnouncement(classId: string, id: string): Promise<void> {
   await removeClassArrayItem(classId, "announcements", id);
+}
+
+export function validateLesson(title: string, body: string, links: LessonLink[]): string | null {
+  if (!title.trim()) return "Give the lesson a title.";
+  if (!body.trim() && links.every((l) => !l.url.trim()))
+    return "Write the lesson, or add at least one link.";
+  for (const l of links) {
+    if (!l.url.trim()) continue;
+    if (!/^https?:\/\//i.test(l.url.trim()))
+      return `Link "${l.label || l.url}" must start with http:// or https://.`;
+  }
+  return null;
+}
+
+/** Create or update a lesson on the class doc (strips empty links/modules). */
+export async function saveLesson(classId: string, lesson: LessonDef): Promise<void> {
+  const links = (lesson.links ?? [])
+    .map((l) => ({ label: l.label.trim() || l.url.trim(), url: l.url.trim() }))
+    .filter((l) => l.url);
+  const moduleIds = (lesson.moduleIds ?? []).filter((id) => !!moduleById(id));
+  const clean: LessonDef = {
+    id: lesson.id,
+    title: lesson.title.trim(),
+    body: lesson.body.trim(),
+    createdAt: lesson.createdAt,
+    updatedAt: Date.now(),
+    ...(links.length ? { links } : {}),
+    ...(moduleIds.length ? { moduleIds } : {}),
+    ...(lesson.pinned ? { pinned: true } : {}),
+  };
+  await upsertClassArrayItem(classId, "lessons", clean);
+}
+
+export async function deleteLesson(classId: string, id: string): Promise<void> {
+  await removeClassArrayItem(classId, "lessons", id);
 }
 
 // ── Class analytics (Performance Matrix) ────────────────────────────────────

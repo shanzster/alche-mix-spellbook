@@ -149,11 +149,33 @@ one piece missing from “in conjunction with the student side”.
   `announcements` array on the `classes/{id}` doc — the exact same pattern as
   `missions`/`quizzes`, so Firestore rules already cover it (owning teacher
   writes; `allow get: if true` lets the enrolled student read).
-- Students see the notices **at the top of their Assignments page**, pinned
-  first, newest next.
+- Students see the notices on their **My Class** page (`/class`), pinned
+  first, newest next. (Moved off `/assignments` on 2026-11-28 when the
+  student side was split into My Class vs AlcheMix.)
 
 Storage change: `classes/{id}.announcements: AnnouncementDef[]`
 (`{ id, body, pinned?, createdAt }`). Recorded in `DATA_INVENTORY.md`.
+
+### 5 · Lessons  *(2026-11-28, reviewer round)*
+**Mirrors:** the student **My Class** page (`/class`).
+**Why:** the reviewer asked where the lesson posted by the teacher was —
+AlcheMix had quizzes, missions and notices but no way to post the teacher's
+OWN teaching material, and the school side of the app was not separated from
+AlcheMix's own modules.
+
+**Behaviour:**
+- Teacher posts a lesson: **title**, **body** (plain text, blank line between
+  paragraphs), optional **links** (label + http(s) URL — slides, a video, a
+  DepEd module PDF), optional **AlcheMix modules to practise with** (chips from
+  `MODULE_CATALOG`, students get one-tap links), **pin**. Edit and delete in
+  place; pinned lessons sort first.
+- Stored as `classes/{id}.lessons: LessonDef[]` — the same array-on-the-class-
+  doc pattern as quizzes/missions/notices, so the existing rules cover it.
+- Students read lessons on `/class`, above the noticeboard; `/assignments`
+  points there for lessons and notices.
+- The Classes tab's **ShareCodes** block shows the two codes a new student
+  needs (school code in gold, class code in teal) and copies the sign-up link
+  that fills both (`/school-signup?school=…&code=…`).
 
 ---
 
@@ -167,7 +189,7 @@ student pattern and extends it:
 - **Mobile:** the fixed bottom bar shows five primary sections
   (Overview · Classes · Gradebook · Performance · **More**); **More** opens a
   bottom sheet with the rest (Daily Starters · Collections · Evidence · Quiz
-  Builder · Missions · Bulletin). Recorded in `DESIGN_DIRECTION.md` §7b.
+  Builder · Missions · Lessons · Bulletin). Recorded in `DESIGN_DIRECTION.md` §7b.
 
 ---
 

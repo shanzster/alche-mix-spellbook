@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { FloatingNav } from "../components/FloatingNav";
-import { LEXICON, GLOSSARY, lexiconById } from "../lib/lexicon";
+import { ClosingPlate, PageHero, PublicShell, Seal, Section } from "../components/PublicPage";
+import type { GlossaryWord, LexiconEntry } from "../lib/lexicon";
+import { useLexicon } from "../lib/content";
+import { sourceSegments } from "../lib/lexicon-sources";
 
 /**
  * The Lexicon — in-house reference pages for the chemistry terms used across
@@ -11,7 +13,11 @@ import { LEXICON, GLOSSARY, lexiconById } from "../lib/lexicon";
  *
  * The index is a browsable dictionary — two tabs (chemistry terms vs the
  * invented words), live search, and an A–Z filter — so it never reads as one
- * long scroll.
+ * long scroll. Entries come from `useLexicon()` (lib/content.ts): the built-in
+ * list merged with the admin's additions/overrides from `content/lexicon`
+ * (reviewer 2026-11-28: "Lexicon — CMS where? to add new words").
+ *
+ * Layout comes from the shared public-page kit (`components/PublicPage.tsx`).
  */
 
 interface LexiconSearch {
@@ -26,7 +32,18 @@ export const Route = createFileRoute("/lexicon")({
 
 type Tab = "terms" | "grimoire";
 
-function LexiconIndex() {
+const CHIP: React.CSSProperties = {
+  background: "color-mix(in oklab, var(--color-slate-sunken) 70%, transparent)",
+  border: "1px solid var(--color-border)",
+};
+
+function LexiconIndex({
+  LEXICON,
+  GLOSSARY,
+}: {
+  LEXICON: LexiconEntry[];
+  GLOSSARY: GlossaryWord[];
+}) {
   const [tab, setTab] = useState<Tab>("terms");
   const [query, setQuery] = useState("");
   const [letter, setLetter] = useState<string | null>(null);
@@ -37,49 +54,65 @@ function LexiconIndex() {
   const letters = useMemo(() => {
     const src = tab === "terms" ? LEXICON.map((e) => e.term) : GLOSSARY.map((g) => g.word);
     return new Set(src.map((s) => s[0].toUpperCase()));
-  }, [tab]);
+  }, [tab, LEXICON, GLOSSARY]);
 
-  const terms = useMemo(() => LEXICON.filter((e) =>
-    (!q || e.term.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q)) &&
-    (!letter || e.term[0].toUpperCase() === letter)), [q, letter]);
+  const terms = useMemo(
+    () =>
+      LEXICON.filter(
+        (e) =>
+          (!q || e.term.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q)) &&
+          (!letter || e.term[0].toUpperCase() === letter),
+      ),
+    [q, letter, LEXICON],
+  );
 
-  const words = useMemo(() => GLOSSARY.filter((g) =>
-    (!q || g.word.toLowerCase().includes(q) || g.meaning.toLowerCase().includes(q)) &&
-    (!letter || g.word[0].toUpperCase() === letter)), [q, letter]);
+  const words = useMemo(
+    () =>
+      GLOSSARY.filter(
+        (g) =>
+          (!q || g.word.toLowerCase().includes(q) || g.meaning.toLowerCase().includes(q)) &&
+          (!letter || g.word[0].toUpperCase() === letter),
+      ),
+    [q, letter, GLOSSARY],
+  );
 
   const count = tab === "terms" ? terms.length : words.length;
   const total = tab === "terms" ? LEXICON.length : GLOSSARY.length;
 
-  const switchTab = (t: Tab) => { setTab(t); setLetter(null); };
+  const switchTab = (t: Tab) => {
+    setTab(t);
+    setLetter(null);
+  };
 
   const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
   return (
     <>
-      <div className="mb-8 text-center">
-        {/* Astrolabe seal — reference/knowledge emblem (DESIGN_DIRECTION §4). */}
-        <div className="mx-auto mb-5 h-20 w-20 overflow-hidden rounded-full"
-          style={{ border: "1px solid color-mix(in oklab, var(--color-gold) 45%, transparent)", boxShadow: "0 0 26px -6px color-mix(in oklab, var(--color-gold) 50%, transparent)" }}>
-          <img src="/dark-alchemy-vibe/seal-astrolabe.webp" alt="" aria-hidden className="h-full w-full object-cover" />
-        </div>
-        <p className="text-xs tracking-[0.4em] text-gold uppercase mb-3">Stay in the Grimoire</p>
-        <h1 className="font-display text-4xl md:text-5xl mb-4">The Lexicon</h1>
-        <p className="mx-auto max-w-xl text-parchment">
-          Every chemistry term the platform uses, explained in full on its own page — written
-          in-house and cited to reliable references. Browse, search, or jump by letter.
-        </p>
-      </div>
-
-      {/* Tabs */}
+      {/* Tabs (functional pills — the ban is on decorative labels only) */}
       <div className="mb-6 flex justify-center">
-        <div className="inline-flex rounded-full p-1" style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 70%, transparent)", border: "1px solid var(--color-border)" }}>
-          {([["terms", `Chemistry Terms · ${LEXICON.length}`], ["grimoire", `Words of the Grimoire · ${GLOSSARY.length}`]] as const).map(([key, label]) => (
-            <button key={key} onClick={() => switchTab(key)}
-              className="rounded-full px-4 py-1.5 text-sm font-semibold transition"
-              style={tab === key
-                ? { background: "var(--color-emerald-elixir)", color: "#fff" }
-                : { color: "var(--color-parchment)" }}>
+        <div className="inline-flex rounded-full p-1" style={CHIP}>
+          {(
+            [
+              ["terms", "Chemistry Terms", LEXICON.length],
+              ["grimoire", "Words of the Grimoire", GLOSSARY.length],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              key={key}
+              onClick={() => switchTab(key)}
+              aria-pressed={tab === key}
+              className="rounded-full px-3 py-1.5 text-sm font-semibold transition sm:px-4"
+              style={
+                tab === key
+                  ? {
+                      background: "var(--color-emerald-elixir)",
+                      color: "var(--primary-foreground)",
+                    }
+                  : { color: "var(--color-parchment)" }
+              }
+            >
               {label}
+              <span className="hidden sm:inline"> · {n}</span>
             </button>
           ))}
         </div>
@@ -87,10 +120,19 @@ function LexiconIndex() {
 
       {/* Search */}
       <div className="mx-auto mb-5 max-w-xl">
-        <div className="flex items-center gap-2 rounded-2xl py-1.5 pl-4 pr-3"
-          style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 70%, transparent)", border: "1px solid var(--color-border)" }}>
-          <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 flex-shrink-0 text-parchment/40" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
+        <div className="flex items-center gap-2 rounded-2xl py-1.5 pl-4 pr-3" style={CHIP}>
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            className="h-5 w-5 flex-shrink-0 text-parchment/40"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.6-3.6" />
           </svg>
           <input
             type="text"
@@ -101,29 +143,54 @@ function LexiconIndex() {
             aria-label="Search the lexicon"
           />
           {query && (
-            <button onClick={() => setQuery("")} aria-label="Clear search" className="px-1 text-lg leading-none text-parchment/40 transition hover:text-spectral">×</button>
+            <button
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="px-1 text-lg leading-none text-parchment/40 transition hover:text-spectral"
+            >
+              ×
+            </button>
           )}
         </div>
       </div>
 
       {/* A–Z filter */}
       <div className="mx-auto mb-8 flex max-w-3xl flex-wrap justify-center gap-1">
-        <button onClick={() => setLetter(null)}
+        <button
+          onClick={() => setLetter(null)}
+          aria-pressed={letter === null}
           className="rounded-md px-2.5 py-1 text-xs font-semibold transition"
-          style={letter === null
-            ? { color: "var(--color-emerald-elixir)", background: "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)" }
-            : { color: "var(--color-parchment)" }}>
+          style={
+            letter === null
+              ? {
+                  color: "var(--color-emerald-elixir)",
+                  background: "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)",
+                }
+              : { color: "var(--color-parchment)" }
+          }
+        >
           All
         </button>
         {ALPHABET.map((L) => {
           const has = letters.has(L);
           const active = letter === L;
           return (
-            <button key={L} disabled={!has} onClick={() => setLetter(active ? null : L)}
+            <button
+              key={L}
+              disabled={!has}
+              onClick={() => setLetter(active ? null : L)}
+              aria-pressed={active}
               className="rounded-md px-2 py-1 text-xs font-semibold transition disabled:opacity-25"
-              style={active
-                ? { color: "var(--color-emerald-elixir)", background: "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)" }
-                : { color: has ? "var(--color-parchment)" : "var(--color-parchment)" }}>
+              style={
+                active
+                  ? {
+                      color: "var(--color-emerald-elixir)",
+                      background:
+                        "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)",
+                    }
+                  : { color: "var(--color-parchment)" }
+              }
+            >
               {L}
             </button>
           );
@@ -136,15 +203,24 @@ function LexiconIndex() {
 
       {/* Content */}
       {count === 0 ? (
-        <p className="py-12 text-center text-parchment/60">No entries match — try another letter or clear the search.</p>
+        <p className="py-12 text-center text-parchment/60">
+          No entries match — try another letter or clear the search.
+        </p>
       ) : tab === "terms" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {terms.map((e) => (
-            <Link key={e.id} to="/lexicon" search={{ term: e.id }}
-              className="ink-panel ink-halftone group block p-5 transition-transform duration-200 hover:-translate-y-1">
+            <Link
+              key={e.id}
+              to="/lexicon"
+              search={{ term: e.id }}
+              className="ink-panel ink-halftone group block p-5 transition-transform duration-200 hover:-translate-y-1"
+            >
               <h2 className="mb-1.5 text-lg font-semibold text-spectral">{e.term}</h2>
               <p className="text-sm leading-relaxed text-parchment line-clamp-3">{e.preview}</p>
-              <span className="mt-3 inline-block text-[10px] uppercase tracking-[0.15em]" style={{ color: "var(--color-emerald-elixir)" }}>
+              <span
+                className="mt-3 inline-block text-[10px] uppercase tracking-[0.15em]"
+                style={{ color: "var(--color-emerald-elixir)" }}
+              >
                 Read more →
               </span>
             </Link>
@@ -167,64 +243,121 @@ function LexiconIndex() {
 function LexiconPage() {
   const { term } = Route.useSearch();
   const navigate = useNavigate();
-  const entry = term ? lexiconById(term) : undefined;
+  const { terms: LEXICON, glossary: GLOSSARY } = useLexicon();
+  const entry = term ? LEXICON.find((e) => e.id === term) : undefined;
 
   const close = () => navigate({ to: "/lexicon", search: {}, replace: true });
 
   return (
-    <div className="grimoire-skin bg-arcane min-h-screen overflow-x-hidden text-spectral">
-      <div className="bg-arcane-stars pointer-events-none fixed inset-0 z-0 opacity-60" />
-      <FloatingNav />
-
-      <div className="relative z-10 mx-auto max-w-5xl px-6 pt-28 pb-24">
-        {entry ? (
-          <article>
-            <button onClick={close} className="mb-6 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-parchment transition hover:-translate-y-px hover:text-spectral"
-              style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 70%, transparent)", border: "1px solid var(--color-border)" }}>
-              ← All terms
-            </button>
-            <p className="text-xs tracking-[0.4em] text-gold uppercase mb-3">The Lexicon</p>
-            <h1 className="font-display text-4xl md:text-5xl mb-6">{entry.term}</h1>
-            <div className="max-w-2xl space-y-4">
-              {entry.body.map((p, i) => (
-                <p key={i} className="text-lg leading-relaxed text-parchment">{p}</p>
-              ))}
-            </div>
-            {/* The citation — every page names its source (adviser rule). */}
-            <div className="mt-8 max-w-2xl rounded-xl p-4"
-              style={{ background: "color-mix(in oklab, var(--color-gold) 7%, transparent)", border: "1px solid color-mix(in oklab, var(--color-gold) 30%, transparent)" }}>
-              <div className="mb-1 text-[10px] uppercase tracking-[0.3em] text-gold">Source</div>
-              <p className="text-sm leading-relaxed text-parchment">{entry.source}</p>
-            </div>
-
-            {/* Keep reading */}
-            <div className="mt-10">
-              <p className="mb-3 text-xs uppercase tracking-[0.25em] text-parchment/55">Keep reading</p>
-              <div className="flex flex-wrap gap-2">
-                {LEXICON.filter((e) => e.id !== entry.id).slice(0, 8).map((e) => (
-                  <Link key={e.id} to="/lexicon" search={{ term: e.id }}
-                    className="rounded-full px-3.5 py-1.5 text-sm text-parchment transition hover:-translate-y-px hover:text-spectral"
-                    style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 70%, transparent)", border: "1px solid var(--color-border)" }}>
-                    {e.term}
-                  </Link>
+    <PublicShell>
+      {entry ? (
+        <>
+          <PageHero
+            align="left"
+            emblem={
+              <button
+                onClick={close}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-parchment transition hover:-translate-y-px hover:text-spectral"
+                style={CHIP}
+              >
+                ← All terms
+              </button>
+            }
+            eyebrow="The Lexicon"
+            title={entry.term}
+          />
+          <Section width="prose">
+            <article>
+              <div className="max-w-2xl space-y-4">
+                {entry.body.map((p, i) => (
+                  <p key={i} className="text-lg leading-relaxed text-parchment">
+                    {p}
+                  </p>
                 ))}
               </div>
-            </div>
-          </article>
-        ) : (
-          <LexiconIndex />
-        )}
-      </div>
+              {/* The citation — every page names its source (adviser rule). */}
+              <div
+                className="mt-8 max-w-2xl rounded-xl p-4"
+                style={{
+                  background: "color-mix(in oklab, var(--color-gold) 7%, transparent)",
+                  border: "1px solid color-mix(in oklab, var(--color-gold) 30%, transparent)",
+                }}
+              >
+                <div className="mb-1 text-[10px] uppercase tracking-[0.3em] text-gold">Source</div>
+                {/* Known references and raw URLs become links (lib/lexicon-sources.ts). */}
+                <p className="text-sm leading-relaxed text-parchment">
+                  {sourceSegments(entry.source).map((seg, i) =>
+                    seg.href ? (
+                      <a
+                        key={i}
+                        href={seg.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-spectral underline decoration-gold/50 underline-offset-2 transition hover:decoration-gold"
+                      >
+                        {seg.text}
+                      </a>
+                    ) : (
+                      <span key={i}>{seg.text}</span>
+                    ),
+                  )}
+                </p>
+              </div>
 
-      {/* The alchemist's workbench closes every guest page (DESIGN_DIRECTION §4). */}
-      <div className="relative z-10" aria-hidden>
-        <img src="/dark-alchemy-vibe/band-workbench.webp" alt=""
-          className="h-44 w-full object-cover md:h-56"
-          style={{ maskImage: "linear-gradient(180deg, transparent, black 38%)", WebkitMaskImage: "linear-gradient(180deg, transparent, black 38%)" }} />
-      </div>
-      <footer className="relative z-10 border-t border-parchment/20 py-8 text-center text-xs tracking-[0.25em] text-parchment/60 uppercase">
-        ✦ AlcheMix — Augmented Chemistry Education ✦
-      </footer>
-    </div>
+              {/* Keep reading */}
+              <div className="mt-10">
+                <p className="mb-3 text-xs uppercase tracking-[0.25em] text-parchment/55">
+                  Keep reading
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {LEXICON.filter((e) => e.id !== entry.id)
+                    .slice(0, 8)
+                    .map((e) => (
+                      <Link
+                        key={e.id}
+                        to="/lexicon"
+                        search={{ term: e.id }}
+                        className="rounded-full px-3.5 py-1.5 text-sm text-parchment transition hover:-translate-y-px hover:text-spectral"
+                        style={CHIP}
+                      >
+                        {e.term}
+                      </Link>
+                    ))}
+                </div>
+              </div>
+            </article>
+          </Section>
+        </>
+      ) : (
+        <>
+          <PageHero
+            // Astrolabe seal — the reference/knowledge emblem (DESIGN_DIRECTION §4).
+            emblem={<Seal src="/dark-alchemy-vibe/seal-astrolabe.webp" size="h-20 w-20" />}
+            eyebrow="Stay in the Grimoire"
+            title="The Lexicon"
+            lede="Every chemistry term the platform uses, explained in full on its own page — written in-house and cited to reliable references. Browse, search, or jump by letter."
+          />
+          <Section width="default">
+            <LexiconIndex LEXICON={LEXICON} GLOSSARY={GLOSSARY} />
+          </Section>
+          {/* Where new words come from — the Lexicon is maintained, not static. */}
+          <ClosingPlate
+            eyebrow="✦ Missing a term? ✦"
+            title="The Lexicon grows."
+            body="Teachers can ask the administrator to add a word — the Lexicon is maintained from the admin console, so every term a lesson needs can have its page."
+            actions={
+              <>
+                <Link to="/elements" className="btn-arcane btn-arcane-hover">
+                  Browse the elements
+                </Link>
+                <Link to="/learn" className="btn-ghost-arcane">
+                  How it works
+                </Link>
+              </>
+            }
+          />
+        </>
+      )}
+    </PublicShell>
   );
 }

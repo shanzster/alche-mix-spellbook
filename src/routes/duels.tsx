@@ -81,9 +81,11 @@ const PVP_AURUM = 20;
 function Formula({ f, className }: { f: string; className?: string }) {
   return (
     <span className={className}>
-      {f.split(/(\d+)/).map((part, i) =>
-        /^\d+$/.test(part) ? <sub key={i}>{part}</sub> : <span key={i}>{part}</span>,
-      )}
+      {f
+        .split(/(\d+)/)
+        .map((part, i) =>
+          /^\d+$/.test(part) ? <sub key={i}>{part}</sub> : <span key={i}>{part}</span>,
+        )}
     </span>
   );
 }
@@ -98,10 +100,7 @@ const PERSPECTIVE_SWAPS: [string, string][] = [
     "Your last reagent is spent. The rival claims the duel.",
   ],
   ["Yours holds more essence: victory!", "The rival's holds more essence."],
-  [
-    "is a swifter reagent — you strike first.",
-    "is the swifter reagent — the rival strikes first.",
-  ],
+  ["is a swifter reagent — you strike first.", "is the swifter reagent — the rival strikes first."],
   ["Your ", "The rival's "],
 ];
 
@@ -214,8 +213,7 @@ function ClassDuelsPage() {
   const { classmates } = useClassmates(classId);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const myName =
-    profile?.displayName?.trim() || profile?.email?.split("@")[0] || "Apprentice";
+  const myName = profile?.displayName?.trim() || profile?.email?.split("@")[0] || "Apprentice";
 
   // Settle any finished duel exactly once per player (localStorage-guarded).
   useEffect(() => {
@@ -298,8 +296,8 @@ function DuelBoard({
           <Swords className="mx-auto mb-3 h-8 w-8 opacity-40" style={{ color: ACCENT }} />
           <p className="font-ui font-medium text-spectral">No duels on your bench yet.</p>
           <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-parchment/70">
-            Send the first challenge below. Each of you plays one move whenever you next visit —
-            no need to be online together.
+            Send the first challenge below. Each of you plays one move whenever you next visit — no
+            need to be online together.
           </p>
         </div>
       )}
@@ -566,10 +564,12 @@ function ChallengeBench({
           }}
         >
           <Users className="mx-auto mb-3 h-8 w-8 opacity-40" style={{ color: EMERALD }} />
-          <p className="font-ui font-medium text-spectral">No fellow apprentices on the roster yet.</p>
+          <p className="font-ui font-medium text-spectral">
+            No fellow apprentices on the roster yet.
+          </p>
           <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-parchment/70">
-            You are the first of your class to reach the circle. Once classmates join and earn
-            their first records, their names will appear here to be challenged.
+            You are the first of your class to reach the circle. Once classmates join and earn their
+            first records, their names will appear here to be challenged.
           </p>
         </div>
       ) : (
@@ -607,7 +607,10 @@ function ChallengeBench({
                   }
                 >
                   {r.displayName}
-                  <span className="inline-flex items-center gap-0.5 text-[10px]" style={{ color: GOLD }}>
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[10px]"
+                    style={{ color: GOLD }}
+                  >
                     <Star className="h-3 w-3" /> {r.stars}
                   </span>
                 </button>
@@ -619,7 +622,7 @@ function ChallengeBench({
             2 · Draft your hand (optional)
           </p>
           <p className="mb-2 text-xs text-parchment/60">
-            Pick exactly 4 of the 12 element cards — or pick none and let fate deal for you. Your
+            Pick exactly 4 of the 20 element cards — or pick none and let fate deal for you. Your
             rival draws from what remains: one card set, no duplicates on the table.
           </p>
           <div className="mb-2 flex flex-wrap gap-2">
@@ -858,7 +861,10 @@ function DuelTable({
               ? `${opp.name} concedes after ${st.round} rounds.`
               : `${opp.name} outlasted you after ${st.round} rounds — study the scroll below. Every defeat teaches a reaction.`}
           </p>
-          <p className="mt-2 inline-flex items-center gap-1.5 font-ui font-medium text-sm" style={{ color: GOLD }}>
+          <p
+            className="mt-2 inline-flex items-center gap-1.5 font-ui font-medium text-sm"
+            style={{ color: GOLD }}
+          >
             <Coins className="h-4 w-4" />
             {won
               ? `${PVP_AURUM} aurum added to your purse.`
@@ -1096,8 +1102,8 @@ function PendingBanner({
       {mySide === 1 ? (
         <>
           <p className="min-w-0 flex-1 text-sm leading-relaxed text-parchment/80">
-            <span className="font-ui font-medium text-spectral">{oppName}</span> has challenged you to
-            the circle. Accept to seal the duel — or decline and let the aether reclaim it.
+            <span className="font-ui font-medium text-spectral">{oppName}</span> has challenged you
+            to the circle. Accept to seal the duel — or decline and let the aether reclaim it.
           </p>
           <span className="flex flex-shrink-0 items-center gap-2">
             <button
@@ -1131,8 +1137,8 @@ function PendingBanner({
         <>
           <p className="min-w-0 flex-1 text-sm leading-relaxed text-parchment/80">
             Your challenge is winging its way to{" "}
-            <span className="font-ui font-medium text-spectral">{oppName}</span>. The duel begins once
-            they accept — check back later.
+            <span className="font-ui font-medium text-spectral">{oppName}</span>. The duel begins
+            once they accept — check back later.
           </p>
           <button
             onClick={() => {
@@ -1280,7 +1286,9 @@ function FieldRow({
   return (
     <div>
       <p className="mb-2 px-1 text-[10px] uppercase tracking-[0.25em] text-parchment/45">{label}</p>
-      <div className={`flex flex-wrap items-stretch gap-3 ${mirrored ? "flex-row-reverse justify-end" : ""}`}>
+      <div
+        className={`flex flex-wrap items-stretch gap-3 ${mirrored ? "flex-row-reverse justify-end" : ""}`}
+      >
         <CardFace
           card={active}
           big
@@ -1334,7 +1342,9 @@ function CardFace({
           {card.hp}/{card.maxHp}
         </span>
       </div>
-      <p className={`mt-1 leading-tight text-spectral ${big ? "font-ui font-medium text-sm" : "text-[9px]"}`}>
+      <p
+        className={`mt-1 leading-tight text-spectral ${big ? "font-ui font-medium text-sm" : "text-[9px]"}`}
+      >
         {card.name}
       </p>
 
@@ -1349,7 +1359,9 @@ function CardFace({
         />
       </div>
 
-      <div className={`${big ? "mt-2 text-[10px]" : "mt-1 text-[8px]"} flex items-center gap-1.5 text-parchment/70`}>
+      <div
+        className={`${big ? "mt-2 text-[10px]" : "mt-1 text-[8px]"} flex items-center gap-1.5 text-parchment/70`}
+      >
         <span className="inline-flex items-center gap-0.5">
           <Swords className="h-3 w-3" style={{ color: ACCENT }} /> {card.atk}
         </span>
@@ -1420,10 +1432,12 @@ function NoClassState() {
       }}
     >
       <Users className="mx-auto mb-4 h-10 w-10 opacity-40" style={{ color: ACCENT }} />
-      <p className="font-ui font-medium text-lg text-spectral">The circle needs a class around it.</p>
+      <p className="font-ui font-medium text-lg text-spectral">
+        The circle needs a class around it.
+      </p>
       <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-parchment/75">
-        Class Duels are fought between classmates. Ask your teacher for a class code, then enter
-        it in the join banner on your Home page — your rivals will appear here.
+        Class Duels are fought between classmates. Ask your teacher for a class code, then enter it
+        in the join banner on your Home page — your rivals will appear here.
       </p>
       <Link
         to="/app"

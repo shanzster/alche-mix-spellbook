@@ -85,8 +85,72 @@ export async function createSchool(input: {
     active: true,
   };
   await setDoc(ref, { ...school, createdAt: serverTimestamp() });
+  await writeSchoolCodeLookup(school);
   return school;
 }
+
+// ── Public school-code lookup — schoolCodes/{CODE} ──────────────────────────
+// The School Door asks the student for their SCHOOL code first, then the class
+// code, BEFORE an account exists (reviewer, 2026-11-28: "flow: ask for school
+// code > class code"; "nakakalito ung class code at school code"). `schools`
+// itself is signed-in-only, so each school's code is mirrored into a small
+// public doc keyed by the code: `get` is open, `list` is closed, and the doc
+// carries only what the door needs to show (id, name, logo, colour).
+export interface SchoolCodeLookup {
+  schoolId: string;
+  name: string;
+  logoUrl?: string | null;
+  brandColor?: string | null;
+}
+
+async function writeSchoolCodeLookup(
+  school: Pick<School, "id" | "name" | "code" | "logoUrl" | "brandColor">,
+): Promise<void> {
+  await setDoc(doc(db, "schoolCodes", school.code.toUpperCase()), {
+    schoolId: school.id,
+    name: school.name,
+    logoUrl: school.logoUrl ?? null,
+    brandColor: school.brandColor ?? null,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Resolve a SCHOOL code without signing in. Null when unknown or inactive. */
+export async function resolveSchoolCodePublic(code: string): Promise<SchoolCodeLookup | null> {
+  const key = code.trim().toUpperCase();
+  if (key.length < 4) return null;
+  const snap = await getDoc(doc(db, "schoolCodes", key));
+  if (!snap.exists()) return null;
+  const d = snap.data() as SchoolCodeLookup;
+  return d.schoolId ? d : null;
+}
+
+/**
+ * Self-heal: make sure a school's public lookup doc exists and matches
+ * (schools created before 2026-11-28 have none). Called when the school or
+ * super admin opens their console. Best-effort — never throws.
+ */
+export async function ensureSchoolCodeLookup(school: School): Promise<void> {
+  if (!school.code) return;
+  try {
+    const snap = await getDoc(doc(db, "schoolCodes", school.code.toUpperCase()));
+    const d = snap.exists() ? (snap.data() as SchoolCodeLookup) : null;
+    if (
+      !d ||
+      d.schoolId !== school.id ||
+      d.name !== school.name ||
+      (d.logoUrl ?? null) !== (school.logoUrl ?? null)
+    ) {
+      await writeSchoolCodeLookup(school);
+    }
+  } catch (err) {
+    console.warn("ensureSchoolCodeLookup:", err);
+  }
+}
+
+// Schools whose public code card has been checked this session (super-admin
+// console only — see the self-heal in useSchools).
+const healedCodeLookups = new Set<string>();
 
 export function useSchools() {
   const [schools, setSchools] = useState<School[]>([]);
@@ -95,8 +159,17 @@ export function useSchools() {
     const unsub = onSnapshot(
       collection(db, "schools"),
       (snap) => {
-        setSchools(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<School, "id">) })));
+        const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<School, "id">) }));
+        setSchools(list);
         setLoading(false);
+        // The super admin is the only caller of this hook: make sure every
+        // school's public school-code card exists (schools created before
+        // 2026-11-28 have none). Once per school per session, best-effort.
+        for (const s of list) {
+          if (healedCodeLookups.has(s.id)) continue;
+          healedCodeLookups.add(s.id);
+          void ensureSchoolCodeLookup(s);
+        }
       },
       () => setLoading(false),
     );
@@ -116,6 +189,11 @@ export async function updateSchool(
 ): Promise<void> {
   await updateDoc(doc(db, "schools", id), patch);
   await logAudit("school.update", { type: "school", id, label: patch.name }, patch);
+  // Keep the public school-code card (name/logo) in step with the branding.
+  if (patch.name !== undefined || patch.logoUrl !== undefined || patch.brandColor !== undefined) {
+    const fresh = await getSchool(id);
+    if (fresh) await ensureSchoolCodeLookup(fresh);
+  }
 }
 
 /** Permanently delete a school doc. Does NOT cascade — teachers/classes keep
@@ -126,8 +204,18 @@ export async function deleteSchool(id: string, name?: string): Promise<void> {
 }
 
 export async function regenerateSchoolCode(id: string): Promise<string> {
+  const before = await getSchool(id);
   const code = await uniqueSchoolCode();
   await updateDoc(doc(db, "schools", id), { code });
+  // The old code must stop opening the School Door immediately.
+  if (before?.code) {
+    try {
+      await deleteDoc(doc(db, "schoolCodes", before.code.toUpperCase()));
+    } catch {
+      /* best-effort */
+    }
+  }
+  if (before) await writeSchoolCodeLookup({ ...before, code });
   await logAudit("school.regenerateCode", { type: "school", id }, { code });
   return code;
 }

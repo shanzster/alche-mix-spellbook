@@ -16,6 +16,7 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as AssignmentsRouteImport } from './routes/assignments'
 import { Route as AtomicBuilderRouteImport } from './routes/atomic-builder'
 import { Route as CardsRouteImport } from './routes/cards'
+import { Route as ClassRouteImport } from './routes/class'
 import { Route as CodexRouteImport } from './routes/codex'
 import { Route as DecayRouteImport } from './routes/decay'
 import { Route as DuelRouteImport } from './routes/duel'
@@ -38,6 +39,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as MoleculesRouteImport } from './routes/molecules'
 import { Route as PeriodicTableRouteImport } from './routes/periodic-table'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as RatesRouteImport } from './routes/rates'
 import { Route as ReactionsRouteImport } from './routes/reactions'
@@ -95,6 +97,11 @@ const AtomicBuilderRoute = AtomicBuilderRouteImport.update({
 const CardsRoute = CardsRouteImport.update({
   id: '/cards',
   path: '/cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassRoute = ClassRouteImport.update({
+  id: '/class',
+  path: '/class',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CodexRoute = CodexRouteImport.update({
@@ -205,6 +212,11 @@ const MoleculesRoute = MoleculesRouteImport.update({
 const PeriodicTableRoute = PeriodicTableRouteImport.update({
   id: '/periodic-table',
   path: '/periodic-table',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuizRoute = QuizRouteImport.update({
@@ -331,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/assignments': typeof AssignmentsRoute
   '/atomic-builder': typeof AtomicBuilderRoute
   '/cards': typeof CardsRoute
+  '/class': typeof ClassRoute
   '/codex': typeof CodexRoute
   '/decay': typeof DecayRoute
   '/duel': typeof DuelRoute
@@ -353,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/modules': typeof ModulesRoute
   '/molecules': typeof MoleculesRoute
   '/periodic-table': typeof PeriodicTableRoute
+  '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/rates': typeof RatesRoute
   '/reactions': typeof ReactionsRoute
@@ -385,6 +399,7 @@ export interface FileRoutesByTo {
   '/assignments': typeof AssignmentsRoute
   '/atomic-builder': typeof AtomicBuilderRoute
   '/cards': typeof CardsRoute
+  '/class': typeof ClassRoute
   '/codex': typeof CodexRoute
   '/decay': typeof DecayRoute
   '/duel': typeof DuelRoute
@@ -407,6 +422,7 @@ export interface FileRoutesByTo {
   '/modules': typeof ModulesRoute
   '/molecules': typeof MoleculesRoute
   '/periodic-table': typeof PeriodicTableRoute
+  '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/rates': typeof RatesRoute
   '/reactions': typeof ReactionsRoute
@@ -440,6 +456,7 @@ export interface FileRoutesById {
   '/assignments': typeof AssignmentsRoute
   '/atomic-builder': typeof AtomicBuilderRoute
   '/cards': typeof CardsRoute
+  '/class': typeof ClassRoute
   '/codex': typeof CodexRoute
   '/decay': typeof DecayRoute
   '/duel': typeof DuelRoute
@@ -462,6 +479,7 @@ export interface FileRoutesById {
   '/modules': typeof ModulesRoute
   '/molecules': typeof MoleculesRoute
   '/periodic-table': typeof PeriodicTableRoute
+  '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/rates': typeof RatesRoute
   '/reactions': typeof ReactionsRoute
@@ -496,6 +514,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/atomic-builder'
     | '/cards'
+    | '/class'
     | '/codex'
     | '/decay'
     | '/duel'
@@ -518,6 +537,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/molecules'
     | '/periodic-table'
+    | '/profile'
     | '/quiz'
     | '/rates'
     | '/reactions'
@@ -550,6 +570,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/atomic-builder'
     | '/cards'
+    | '/class'
     | '/codex'
     | '/decay'
     | '/duel'
@@ -572,6 +593,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/molecules'
     | '/periodic-table'
+    | '/profile'
     | '/quiz'
     | '/rates'
     | '/reactions'
@@ -604,6 +626,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/atomic-builder'
     | '/cards'
+    | '/class'
     | '/codex'
     | '/decay'
     | '/duel'
@@ -626,6 +649,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/molecules'
     | '/periodic-table'
+    | '/profile'
     | '/quiz'
     | '/rates'
     | '/reactions'
@@ -659,6 +683,7 @@ export interface RootRouteChildren {
   AssignmentsRoute: typeof AssignmentsRoute
   AtomicBuilderRoute: typeof AtomicBuilderRoute
   CardsRoute: typeof CardsRoute
+  ClassRoute: typeof ClassRoute
   CodexRoute: typeof CodexRoute
   DecayRoute: typeof DecayRoute
   DuelRoute: typeof DuelRoute
@@ -681,6 +706,7 @@ export interface RootRouteChildren {
   ModulesRoute: typeof ModulesRoute
   MoleculesRoute: typeof MoleculesRoute
   PeriodicTableRoute: typeof PeriodicTableRoute
+  ProfileRoute: typeof ProfileRoute
   QuizRoute: typeof QuizRoute
   RatesRoute: typeof RatesRoute
   ReactionsRoute: typeof ReactionsRoute
@@ -755,6 +781,13 @@ declare module '@tanstack/react-router' {
       path: '/cards'
       fullPath: '/cards'
       preLoaderRoute: typeof CardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/class': {
+      id: '/class'
+      path: '/class'
+      fullPath: '/class'
+      preLoaderRoute: typeof ClassRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/codex': {
@@ -909,6 +942,13 @@ declare module '@tanstack/react-router' {
       path: '/periodic-table'
       fullPath: '/periodic-table'
       preLoaderRoute: typeof PeriodicTableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quiz': {
@@ -1083,6 +1123,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssignmentsRoute: AssignmentsRoute,
   AtomicBuilderRoute: AtomicBuilderRoute,
   CardsRoute: CardsRoute,
+  ClassRoute: ClassRoute,
   CodexRoute: CodexRoute,
   DecayRoute: DecayRoute,
   DuelRoute: DuelRoute,
@@ -1105,6 +1146,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModulesRoute: ModulesRoute,
   MoleculesRoute: MoleculesRoute,
   PeriodicTableRoute: PeriodicTableRoute,
+  ProfileRoute: ProfileRoute,
   QuizRoute: QuizRoute,
   RatesRoute: RatesRoute,
   ReactionsRoute: ReactionsRoute,

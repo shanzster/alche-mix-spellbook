@@ -64,8 +64,8 @@
   /* Body/interface font — the clean system sans used everywhere by default.
      The display font stays reserved for the brand and big page titles. */
   --font-sans:
-    ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
   /* `font-ui` is kept as an alias of the body sans so existing markup works. */
   --font-ui: var(--font-sans);
   /* Subtitle font — EB Garamond, demoted from body to an accent voice for
@@ -85,18 +85,18 @@
 :root {
   --radius: 0.625rem;
 
-  --mist: #f6f3ec;            /* background — soft warm daylight (not stark white) */
-  --slate-sunken: #e8e1d1;   /* warm parchment surface — clearly reads as a card */
-  --wraith: #7c3aed;         /* violet — secondary accent */
-  --parchment: #45505f;      /* muted foreground — readable slate, a touch deeper */
-  --gold: #9a6207;           /* candle gold — tertiary accent (dark enough for white) */
+  --mist: #f6f3ec; /* background — soft warm daylight (not stark white) */
+  --slate-sunken: #e8e1d1; /* warm parchment surface — clearly reads as a card */
+  --wraith: #7c3aed; /* violet — secondary accent */
+  --parchment: #45505f; /* muted foreground — readable slate, a touch deeper */
+  --gold: #9a6207; /* candle gold — tertiary accent (dark enough for white) */
   /* The Administrator's Ledger spine — a CONSTANT night-navy panel that does
      not flip with the theme (a book spine is the same in any light). Its ink
      and gold are therefore fixed too; never use theme gold on the spine. */
   --ledger: #121b2d;
   --ledger-ink: #e9eef7;
   --ledger-gold: #e0b457;
-  --spectral: #111826;       /* high-contrast foreground — deep ink */
+  --spectral: #111826; /* high-contrast foreground — deep ink */
   --crimson: #dc2626;
   --amber-scry: #b7791f;
   --emerald-elixir: #0d9488; /* teal — primary accent (readable on white) */
@@ -104,7 +104,7 @@
 
   --background: var(--mist);
   --foreground: var(--spectral);
-  --card: #ffffff;           /* bright white cards pop against the warm backdrop */
+  --card: #ffffff; /* bright white cards pop against the warm backdrop */
   --card-foreground: var(--spectral);
   --popover: #ffffff;
   --popover-foreground: var(--spectral);
@@ -125,12 +125,12 @@
 
 /* ── 🌙 Dark mode — studying magic under the night sky ── */
 .dark {
-  --mist: #0b1220;           /* background — deep night */
-  --slate-sunken: #141d2e;   /* twilight navy surface */
-  --wraith: #a855f7;         /* violet — secondary accent */
-  --parchment: #9aa7bd;      /* muted foreground — cool moonlit grey */
-  --gold: #e0b457;           /* candle gold — tertiary accent */
-  --spectral: #eaf0fa;       /* high-contrast foreground — moonlit white */
+  --mist: #0b1220; /* background — deep night */
+  --slate-sunken: #141d2e; /* twilight navy surface */
+  --wraith: #a855f7; /* violet — secondary accent */
+  --parchment: #9aa7bd; /* muted foreground — cool moonlit grey */
+  --gold: #e0b457; /* candle gold — tertiary accent */
+  --spectral: #eaf0fa; /* high-contrast foreground — moonlit white */
   --crimson: #f87171;
   --amber-scry: #e8b563;
   --emerald-elixir: #2dd4bf; /* teal — primary accent */
@@ -162,7 +162,8 @@
     border-color: var(--color-border);
   }
 
-  html, body {
+  html,
+  body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
@@ -174,7 +175,11 @@
     font-family: var(--font-display);
     letter-spacing: 0.02em;
   }
-  h2, h3, h4, h5, h6 {
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-ui);
     font-weight: 600;
     letter-spacing: 0;
@@ -218,7 +223,9 @@
 
 /* Respect users who prefer reduced motion — neutralise every decorative loop. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -231,16 +238,40 @@
 @utility bg-arcane {
   background-color: var(--color-background);
   background-image:
-    radial-gradient(ellipse at 12% 6%, color-mix(in oklab, var(--color-emerald-elixir) 10%, transparent), transparent 55%),
-    radial-gradient(ellipse at 88% 10%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 52%),
-    radial-gradient(ellipse at 50% 104%, color-mix(in oklab, var(--color-wraith) 8%, transparent), transparent 70%);
+    radial-gradient(
+      ellipse at 12% 6%,
+      color-mix(in oklab, var(--color-emerald-elixir) 10%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 88% 10%,
+      color-mix(in oklab, var(--color-gold) 12%, transparent),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at 50% 104%,
+      color-mix(in oklab, var(--color-wraith) 8%, transparent),
+      transparent 70%
+    );
 }
 /* Dark: deep violet aether + teal candle glow. */
 .dark .bg-arcane {
   background-image:
-    radial-gradient(ellipse at 15% 8%, color-mix(in oklab, var(--color-wraith) 20%, transparent), transparent 55%),
-    radial-gradient(ellipse at 88% 78%, color-mix(in oklab, var(--color-violet-deep) 28%, transparent), transparent 55%),
-    radial-gradient(ellipse at 50% 100%, color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent), transparent 70%);
+    radial-gradient(
+      ellipse at 15% 8%,
+      color-mix(in oklab, var(--color-wraith) 20%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 88% 78%,
+      color-mix(in oklab, var(--color-violet-deep) 28%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 50% 100%,
+      color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent),
+      transparent 70%
+    );
 }
 
 /* ── Liquid glass (student side) ──────────────────────────────────────────
@@ -285,15 +316,39 @@
 /* Extra ambient colour floating under the glass. */
 @utility bg-aurora {
   background-image:
-    radial-gradient(42rem 30rem at 8% -8%, color-mix(in oklab, #7ad6c8 34%, transparent), transparent 62%),
-    radial-gradient(34rem 26rem at 92% 14%, color-mix(in oklab, #f3d9a4 38%, transparent), transparent 58%),
-    radial-gradient(46rem 34rem at 45% 110%, color-mix(in oklab, #cdb8f4 34%, transparent), transparent 65%);
+    radial-gradient(
+      42rem 30rem at 8% -8%,
+      color-mix(in oklab, #7ad6c8 34%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      34rem 26rem at 92% 14%,
+      color-mix(in oklab, #f3d9a4 38%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      46rem 34rem at 45% 110%,
+      color-mix(in oklab, #cdb8f4 34%, transparent),
+      transparent 65%
+    );
 }
 .dark .bg-aurora {
   background-image:
-    radial-gradient(42rem 30rem at 8% -8%, color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent), transparent 62%),
-    radial-gradient(34rem 26rem at 92% 14%, color-mix(in oklab, var(--color-violet-deep) 22%, transparent), transparent 58%),
-    radial-gradient(46rem 34rem at 45% 110%, color-mix(in oklab, var(--color-wraith) 20%, transparent), transparent 65%);
+    radial-gradient(
+      42rem 30rem at 8% -8%,
+      color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      34rem 26rem at 92% 14%,
+      color-mix(in oklab, var(--color-violet-deep) 22%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      46rem 34rem at 45% 110%,
+      color-mix(in oklab, var(--color-wraith) 20%, transparent),
+      transparent 65%
+    );
 }
 
 /* ── Arcane field — large gradient orbs orbiting in slow circles, behind the
@@ -301,12 +356,23 @@
    gradient" look). Each .arcane-orbit is a zero-size pivot at screen centre
    that rotates; its child orb is offset by a radius, so it traces a circle.
    Blurred + low-opacity so content stays legible; frozen under reduced motion. */
-@keyframes arcane-spin { to { transform: rotate(360deg); } }
+@keyframes arcane-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* 404 crystal bob — uses the independent translate/rotate props so it composes
    with the inline `transform` pointer-parallax on the same element. */
 @keyframes nf-float {
-  0%, 100% { translate: 0 0; rotate: -3deg; }
-  50% { translate: 0 -16px; rotate: 3deg; }
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: -3deg;
+  }
+  50% {
+    translate: 0 -16px;
+    rotate: 3deg;
+  }
 }
 .arcane-field {
   position: fixed;
@@ -336,7 +402,9 @@
   filter: blur(72px);
 }
 @media (prefers-reduced-motion: reduce) {
-  .arcane-orbit { animation: none !important; }
+  .arcane-orbit {
+    animation: none !important;
+  }
 }
 
 /* The crest emblem — a rotated-diamond badge holding an icon, worn top-centre
@@ -371,8 +439,16 @@
   flex-shrink: 0;
   border: 1px solid color-mix(in oklab, var(--color-gold) 32%, transparent);
   background:
-    radial-gradient(circle at 32% 26%, color-mix(in oklab, white 26%, transparent), transparent 58%),
-    radial-gradient(circle at 50% 130%, color-mix(in oklab, var(--color-gold) 20%, transparent), transparent 72%),
+    radial-gradient(
+      circle at 32% 26%,
+      color-mix(in oklab, white 26%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 130%,
+      color-mix(in oklab, var(--color-gold) 20%, transparent),
+      transparent 72%
+    ),
     color-mix(in oklab, var(--color-slate-sunken) 72%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, white 35%, transparent),
@@ -394,8 +470,16 @@
 .orb-rune-active {
   border-color: color-mix(in oklab, var(--color-emerald-elixir) 65%, transparent);
   background:
-    radial-gradient(circle at 32% 26%, color-mix(in oklab, white 26%, transparent), transparent 58%),
-    radial-gradient(circle at 50% 130%, color-mix(in oklab, var(--color-emerald-elixir) 28%, transparent), transparent 72%),
+    radial-gradient(
+      circle at 32% 26%,
+      color-mix(in oklab, white 26%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 130%,
+      color-mix(in oklab, var(--color-emerald-elixir) 28%, transparent),
+      transparent 72%
+    ),
     color-mix(in oklab, var(--color-slate-sunken) 72%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, white 35%, transparent),
@@ -405,15 +489,29 @@
 /* Orbs materialise: a quick staggered rise (delay set inline per row).
    Entrance only — steady state is perfectly still. */
 @keyframes orb-in {
-  from { opacity: 0; transform: translateY(7px) scale(0.82); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
-.orb-in { animation: orb-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.orb-in {
+  animation: orb-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
 /* The chapter flyout slides out of the rail. */
 @keyframes flyout-in {
-  from { opacity: 0; transform: translateX(-8px) scale(0.98); }
-  to   { opacity: 1; transform: translateX(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }
 .flyout-in {
   animation: flyout-in 0.18s ease-out both;
@@ -423,27 +521,56 @@
 /* Walkthrough arrows — a gentle bob toward the highlighted element.
    -y keeps the horizontal centring translate; -x keeps the vertical one. */
 @keyframes tour-bob-y {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -6px); }
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -6px);
+  }
 }
 @keyframes tour-bob-y-down {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, 6px); }
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, 6px);
+  }
 }
 @keyframes tour-bob-x {
-  0%, 100% { transform: translate(0, -50%); }
-  50% { transform: translate(-6px, -50%); }
+  0%,
+  100% {
+    transform: translate(0, -50%);
+  }
+  50% {
+    transform: translate(-6px, -50%);
+  }
 }
-.tour-bob-up { animation: tour-bob-y 1.6s ease-in-out infinite; }
-.tour-bob-down { animation: tour-bob-y-down 1.6s ease-in-out infinite; }
-.tour-bob-left { animation: tour-bob-x 1.6s ease-in-out infinite; }
+.tour-bob-up {
+  animation: tour-bob-y 1.6s ease-in-out infinite;
+}
+.tour-bob-down {
+  animation: tour-bob-y-down 1.6s ease-in-out infinite;
+}
+.tour-bob-left {
+  animation: tour-bob-x 1.6s ease-in-out infinite;
+}
 
 /* Mobile chapter sheet rises from the bottom bar. */
 @keyframes sheet-up {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.sheet-up { animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-up {
+  animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
 /* Slim, quiet scrollbar for the nav rail and other internal scrollers. */
 @utility scroll-slim {
@@ -478,11 +605,20 @@
 
 /* Unstable-compound jitter — used on hazardous/unstable mix results. */
 @keyframes hazard-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-2px) rotate(-0.5deg); }
-  60% { transform: translateX(2px) rotate(0.5deg); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-2px) rotate(-0.5deg);
+  }
+  60% {
+    transform: translateX(2px) rotate(0.5deg);
+  }
 }
-.animate-hazard-shake { animation: hazard-shake 0.35s ease-in-out infinite; }
+.animate-hazard-shake {
+  animation: hazard-shake 0.35s ease-in-out infinite;
+}
 
 /* ── Atom stage ──────────────────────────────────────────────────────────────
    The Bohr models are luminous, emissive 3D atoms rendered on a transparent
@@ -493,11 +629,13 @@
 
 /* Soft dark orb behind the free-floating hero atom (fades into the page). */
 @utility atom-stage-orb {
-  background: radial-gradient(circle at 50% 46%,
+  background: radial-gradient(
+    circle at 50% 46%,
     #0b1220 0%,
     color-mix(in oklab, #0b1220 90%, transparent) 40%,
     color-mix(in oklab, #0b1220 55%, transparent) 58%,
-    transparent 74%);
+    transparent 74%
+  );
 }
 .dark .atom-stage-orb {
   background: none;
@@ -505,10 +643,11 @@
 
 /* Solid dark fill for the framed Bohr-model preview panel. */
 @utility atom-stage-panel {
-  background:
-    radial-gradient(ellipse at 50% 40%,
-      color-mix(in oklab, var(--color-violet-deep) 45%, #0b1220),
-      #0e1626) !important;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    color-mix(in oklab, var(--color-violet-deep) 45%, #0b1220),
+    #0e1626
+  ) !important;
 }
 
 /* Starfield — the dark-mode signature (night sky). Silent in light mode. */
@@ -517,25 +656,54 @@
 }
 .dark .bg-arcane-stars {
   background-image:
-    radial-gradient(1px 1px at 12% 22%, color-mix(in oklab, var(--color-spectral) 80%, transparent) 50%, transparent 100%),
-    radial-gradient(1px 1px at 78% 14%, color-mix(in oklab, var(--color-wraith) 85%, transparent) 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 34% 68%, color-mix(in oklab, var(--color-gold) 80%, transparent) 50%, transparent 100%),
-    radial-gradient(1px 1px at 62% 82%, color-mix(in oklab, var(--color-spectral) 70%, transparent) 50%, transparent 100%),
-    radial-gradient(1px 1px at 88% 46%, color-mix(in oklab, var(--color-emerald-elixir) 70%, transparent) 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 22% 88%, color-mix(in oklab, var(--color-amber-scry) 70%, transparent) 50%, transparent 100%),
-    radial-gradient(1px 1px at 50% 40%, color-mix(in oklab, var(--color-spectral) 80%, transparent) 50%, transparent 100%);
+    radial-gradient(
+      1px 1px at 12% 22%,
+      color-mix(in oklab, var(--color-spectral) 80%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 78% 14%,
+      color-mix(in oklab, var(--color-wraith) 85%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 34% 68%,
+      color-mix(in oklab, var(--color-gold) 80%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 62% 82%,
+      color-mix(in oklab, var(--color-spectral) 70%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 88% 46%,
+      color-mix(in oklab, var(--color-emerald-elixir) 70%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 22% 88%,
+      color-mix(in oklab, var(--color-amber-scry) 70%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 50% 40%,
+      color-mix(in oklab, var(--color-spectral) 80%, transparent) 50%,
+      transparent 100%
+    );
   background-size: 100% 100%;
 }
 
 /* Light-mode signature — a faint sun-ray wash from the top. Silent in dark. */
 @utility bg-sun-rays {
-  background-image:
-    conic-gradient(from 210deg at 50% -10%,
-      transparent 0deg,
-      color-mix(in oklab, var(--color-gold) 10%, transparent) 20deg,
-      transparent 40deg,
-      color-mix(in oklab, var(--color-emerald-elixir) 8%, transparent) 60deg,
-      transparent 80deg);
+  background-image: conic-gradient(
+    from 210deg at 50% -10%,
+    transparent 0deg,
+    color-mix(in oklab, var(--color-gold) 10%, transparent) 20deg,
+    transparent 40deg,
+    color-mix(in oklab, var(--color-emerald-elixir) 8%, transparent) 60deg,
+    transparent 80deg
+  );
 }
 .dark .bg-sun-rays {
   background-image: none;
@@ -562,9 +730,11 @@
 
 @utility parchment-border {
   border: 1px solid color-mix(in oklab, var(--color-parchment) 50%, transparent);
-  background-image: linear-gradient(180deg,
+  background-image: linear-gradient(
+    180deg,
     color-mix(in oklab, var(--color-slate-sunken) 92%, transparent),
-    color-mix(in oklab, var(--color-mist) 85%, transparent));
+    color-mix(in oklab, var(--color-mist) 85%, transparent)
+  );
   /* Light mode: a soft shadow so cards lift off the warm page. */
   box-shadow:
     0 1px 2px color-mix(in oklab, var(--color-spectral) 7%, transparent),
@@ -589,65 +759,149 @@
 @utility rune-dashed {
   border: 2px dashed color-mix(in oklab, var(--color-wraith) 55%, transparent);
   background:
-    radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--color-wraith) 6%, transparent), transparent 70%),
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in oklab, var(--color-wraith) 6%, transparent),
+      transparent 70%
+    ),
     color-mix(in oklab, var(--color-mist) 60%, transparent);
 }
 
 @keyframes breathing {
-  0%, 100% { opacity: 0.78; filter: drop-shadow(0 0 8px color-mix(in oklab, var(--color-emerald-elixir) 35%, transparent)); }
-  50% { opacity: 1; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent)); }
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: drop-shadow(0 0 8px color-mix(in oklab, var(--color-emerald-elixir) 35%, transparent));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 18px color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent));
+  }
 }
 @keyframes bubble {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.03); }
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
 }
 @keyframes float-slow {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-14px) rotate(1.5deg); }
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(1.5deg);
+  }
 }
 @keyframes drift {
-  0% { transform: translateX(-20px); opacity: 0; }
-  20% { opacity: 0.7; }
-  100% { transform: translateX(120vw); opacity: 0; }
+  0% {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(120vw);
+    opacity: 0;
+  }
 }
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent); }
-  100% { box-shadow: 0 0 0 18px color-mix(in oklab, var(--color-emerald-elixir) 0%, transparent); }
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 18px color-mix(in oklab, var(--color-emerald-elixir) 0%, transparent);
+  }
 }
 
 @keyframes twinkle {
-  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1) rotate(180deg); }
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(180deg);
+  }
 }
 @keyframes sparkle-float {
-  0% { transform: translateY(0) scale(0.6); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: translateY(-120px) scale(1.1); opacity: 0; }
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120px) scale(1.1);
+    opacity: 0;
+  }
 }
 @keyframes aurora-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
 }
 
 /* New-element reveal — a card bursts in from the swirl. */
 @keyframes card-pop {
-  0%   { opacity: 0; transform: scale(0.3) rotate(-14deg); filter: blur(6px); }
-  55%  { opacity: 1; transform: scale(1.08) rotate(3deg);  filter: blur(0); }
-  75%  { transform: scale(0.97) rotate(-1deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-14deg);
+    filter: blur(6px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+    filter: blur(0);
+  }
+  75% {
+    transform: scale(0.97) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
 }
 
-@utility animate-breathing { animation: breathing 3.4s ease-in-out infinite; }
-@utility animate-bubble { animation: bubble 2.2s ease-in-out infinite; }
-@utility animate-float-slow { animation: float-slow 7s ease-in-out infinite; }
-@utility animate-drift { animation: drift 22s linear infinite; }
-@utility animate-pulse-ring { animation: pulse-ring 2s ease-out infinite; }
-@utility animate-twinkle { animation: twinkle 3s ease-in-out infinite; }
-@utility animate-sparkle-float { animation: sparkle-float 6s ease-out infinite; }
+@utility animate-breathing {
+  animation: breathing 3.4s ease-in-out infinite;
+}
+@utility animate-bubble {
+  animation: bubble 2.2s ease-in-out infinite;
+}
+@utility animate-float-slow {
+  animation: float-slow 7s ease-in-out infinite;
+}
+@utility animate-drift {
+  animation: drift 22s linear infinite;
+}
+@utility animate-pulse-ring {
+  animation: pulse-ring 2s ease-out infinite;
+}
+@utility animate-twinkle {
+  animation: twinkle 3s ease-in-out infinite;
+}
+@utility animate-sparkle-float {
+  animation: sparkle-float 6s ease-out infinite;
+}
 @utility animate-aurora {
   background-size: 200% 200%;
   animation: aurora-shift 14s ease-in-out infinite;
@@ -659,9 +913,19 @@
 
 /* The inert-mix reveal: the card spins in on its Y axis, then settles face-on. */
 @keyframes card-spin-in {
-  0%   { opacity: 0; transform: perspective(900px) rotateY(900deg) scale(0.4); filter: blur(5px); }
-  70%  { opacity: 1; filter: blur(0); }
-  100% { opacity: 1; transform: perspective(900px) rotateY(0deg) scale(1); }
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(900deg) scale(0.4);
+    filter: blur(5px);
+  }
+  70% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
 }
 @utility animate-card-spin-in {
   animation: card-spin-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -688,11 +952,13 @@ html:not(.dark) .text-glow-teal {
 
 /* Aurora wordmark — teal → violet → gold (primary-led, dual identity). */
 @utility aurora-gradient {
-  background-image: linear-gradient(120deg,
+  background-image: linear-gradient(
+    120deg,
     var(--color-emerald-elixir),
     var(--color-wraith),
     var(--color-gold),
-    var(--color-emerald-elixir));
+    var(--color-emerald-elixir)
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -715,57 +981,124 @@ html:not(.dark) .text-glow-teal {
   filter: blur(6px);
   animation: alche-breathe 2.6s ease-in-out infinite;
 }
-.alche-loader-fill { animation: alche-swell 2.6s ease-in-out infinite; transform-origin: center bottom; }
-.alche-bubble { animation: alche-bubble-rise 2.4s ease-in infinite; }
-.alche-bubble-2 { animation-delay: 0.8s; }
-.alche-bubble-3 { animation-delay: 1.5s; }
+.alche-loader-fill {
+  animation: alche-swell 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.alche-bubble {
+  animation: alche-bubble-rise 2.4s ease-in infinite;
+}
+.alche-bubble-2 {
+  animation-delay: 0.8s;
+}
+.alche-bubble-3 {
+  animation-delay: 1.5s;
+}
 
 @keyframes alche-breathe {
-  0%, 100% { opacity: 0.12; transform: scale(0.94); }
-  50%      { opacity: 0.30; transform: scale(1.04); }
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.04);
+  }
 }
 @keyframes alche-swell {
-  0%, 100% { transform: translateY(1px) scaleY(0.98); }
-  50%      { transform: translateY(-1px) scaleY(1.02); }
+  0%,
+  100% {
+    transform: translateY(1px) scaleY(0.98);
+  }
+  50% {
+    transform: translateY(-1px) scaleY(1.02);
+  }
 }
 @keyframes alche-bubble-rise {
-  0%   { transform: translateY(6px);   opacity: 0; }
-  20%  {                               opacity: 0.9; }
-  80%  {                               opacity: 0.6; }
-  100% { transform: translateY(-26px); opacity: 0; }
+  0% {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-26px);
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .alche-loader-halo,
   .alche-loader-fill,
-  .alche-bubble { animation: none; }
-  .alche-loader-halo { opacity: 0.2; }
-  .alche-bubble { opacity: 0; }
+  .alche-bubble {
+    animation: none;
+  }
+  .alche-loader-halo {
+    opacity: 0.2;
+  }
+  .alche-bubble {
+    opacity: 0;
+  }
 }
 
 /* The transmutation ring revolves like clockwork — barely perceptible. */
-@keyframes spin-slow { to { transform: rotate(360deg); } }
-@utility animate-spin-slower { animation: spin-slow 80s linear infinite; }
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@utility animate-spin-slower {
+  animation: spin-slow 80s linear infinite;
+}
 
 /* The wizard's wand arm — a slow conjuring sway around the shoulder. */
 @keyframes arm-conjure {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-5deg); }
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
 }
-.wizard-arm { transform-origin: 62% 36%; animation: arm-conjure 5.5s ease-in-out infinite; }
+.wizard-arm {
+  transform-origin: 62% 36%;
+  animation: arm-conjure 5.5s ease-in-out infinite;
+}
 
 /* Wand-tip ember — swells and dims with the arm's sway. */
 @keyframes wand-ember {
-  0%, 100% { opacity: 0.45; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.25); }
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
 }
-.wand-ember { animation: wand-ember 5.5s ease-in-out infinite; }
+.wand-ember {
+  animation: wand-ember 5.5s ease-in-out infinite;
+}
 
 /* Cloud sea drifts sideways a few paces and back. */
 @keyframes cloud-drift {
-  0%, 100% { transform: translateX(-1.5%); }
-  50% { transform: translateX(1.5%); }
+  0%,
+  100% {
+    transform: translateX(-1.5%);
+  }
+  50% {
+    transform: translateX(1.5%);
+  }
 }
-.cloud-drift { animation: cloud-drift 26s ease-in-out infinite; }
+.cloud-drift {
+  animation: cloud-drift 26s ease-in-out infinite;
+}
 
 /* Double-ruled ink panel — an engraving plate. Theme-aware. */
 @utility ink-panel {
@@ -786,7 +1119,8 @@ html:not(.dark) .text-glow-teal {
 @utility ink-halftone {
   background-image: radial-gradient(
     color-mix(in oklab, var(--color-spectral) 14%, transparent) 1px,
-    transparent 1px);
+    transparent 1px
+  );
   background-size: 9px 9px;
 }
 
@@ -801,8 +1135,12 @@ html:not(.dark) .text-glow-teal {
     inset 0 0 60px rgb(122 88 42 / 0.25),
     0 18px 50px -24px rgb(0 0 0 / 0.55);
 }
-.scroll-parchment .scroll-ink-strong { color: #2c1f0e; }
-.scroll-parchment .scroll-ink-soft { color: #6b5231; }
+.scroll-parchment .scroll-ink-strong {
+  color: #2c1f0e;
+}
+.scroll-parchment .scroll-ink-soft {
+  color: #6b5231;
+}
 
 /* ── The grimoire page backdrop — generated art, one per theme ─────────────
    Light: aged parchment with ghosted compass marginalia at the edges.
@@ -819,18 +1157,18 @@ html:not(.dark) .text-glow-teal {
   pointer-events: none;
   background-color: var(--color-background);
   background-image:
-    linear-gradient(180deg,
+    linear-gradient(
+      180deg,
       color-mix(in oklab, var(--color-mist) 10%, transparent),
-      color-mix(in oklab, var(--color-mist) 62%, transparent) 88%),
+      color-mix(in oklab, var(--color-mist) 62%, transparent) 88%
+    ),
     url("/backdrops/parchment-day.webp");
   background-size: cover;
   background-position: center top;
 }
 .dark .bg-grimoire-fixed {
   background-image:
-    linear-gradient(180deg,
-      rgb(11 18 32 / 0.2),
-      rgb(11 18 32 / 0.68) 88%),
+    linear-gradient(180deg, rgb(11 18 32 / 0.2), rgb(11 18 32 / 0.68) 88%),
     url("/backdrops/night-ink.webp");
 }
 /* ── Grimoire skin — the guest landing wears the "dark alchemy" study ──────
@@ -859,16 +1197,20 @@ html:not(.dark) .text-glow-teal {
 /* Engraving plates rule themselves in gold instead of ink */
 .grimoire-skin .ink-panel {
   border-color: color-mix(in oklab, var(--color-gold) 42%, transparent);
-  background: linear-gradient(180deg,
+  background: linear-gradient(
+    180deg,
     color-mix(in oklab, var(--color-slate-sunken) 88%, transparent),
-    color-mix(in oklab, var(--color-mist) 65%, transparent));
+    color-mix(in oklab, var(--color-mist) 65%, transparent)
+  );
 }
 .grimoire-skin .ink-panel::after {
   border-color: color-mix(in oklab, var(--color-gold) 16%, transparent);
 }
 /* Marginalia numeral — typography in place of icons */
 .grimoire-skin .mg-num {
-  font: 600 15px "Crimson Pro", serif;
+  font:
+    600 15px "Crimson Pro",
+    serif;
   letter-spacing: 0.26em;
   color: var(--color-emerald-elixir);
   margin-bottom: 14px;
@@ -912,23 +1254,50 @@ html:not(.dark) .text-glow-teal {
    Keyframes for the layered parallax hero (AlchemistHero.tsx). The global
    prefers-reduced-motion block above neutralises all of these. */
 @keyframes ceremony-drift {
-  from { transform: translateY(0); }
-  to { transform: translateY(-8px); }
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-8px);
+  }
 }
-.ceremony-drift { animation: ceremony-drift 6s ease-in-out infinite alternate; }
+.ceremony-drift {
+  animation: ceremony-drift 6s ease-in-out infinite alternate;
+}
 
 @keyframes ceremony-sway {
-  from { transform: rotate(-1.5deg); }
-  to { transform: rotate(1.5deg); }
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
+  }
 }
-.ceremony-sway-a { animation: ceremony-sway 5s ease-in-out infinite alternate; }
-.ceremony-sway-b { animation: ceremony-sway 5s ease-in-out infinite alternate; animation-delay: -2.5s; }
+.ceremony-sway-a {
+  animation: ceremony-sway 5s ease-in-out infinite alternate;
+}
+.ceremony-sway-b {
+  animation: ceremony-sway 5s ease-in-out infinite alternate;
+  animation-delay: -2.5s;
+}
 
 /* PNG-fallback halo: ring revolves, each gem counter-revolves to stay upright */
-@keyframes ceremony-ring { to { transform: rotate(360deg); } }
-@keyframes ceremony-ring-counter { to { transform: rotate(-360deg); } }
-.ceremony-ring { animation: ceremony-ring 90s linear infinite; }
-.ceremony-ring-counter { animation: ceremony-ring-counter 90s linear infinite; }
+@keyframes ceremony-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ceremony-ring-counter {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+.ceremony-ring {
+  animation: ceremony-ring 90s linear infinite;
+}
+.ceremony-ring-counter {
+  animation: ceremony-ring-counter 90s linear infinite;
+}
 
 /* Primary CTA — solid teal, interface font. Quiet at rest; on hover a single
    sheen sweeps across (polished metal under candlelight). */
@@ -948,7 +1317,10 @@ html:not(.dark) .text-glow-teal {
   background: var(--color-primary);
   border: 1px solid color-mix(in oklab, var(--color-primary) 80%, black 12%);
   border-radius: 0.625rem;
-  transition: transform 150ms ease, box-shadow 200ms ease, filter 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 200ms ease,
+    filter 150ms ease;
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, white 18%, transparent),
     0 1px 2px color-mix(in oklab, var(--color-spectral) 14%, transparent);
@@ -980,7 +1352,10 @@ html:not(.dark) .text-glow-teal {
       inset 0 1px 0 color-mix(in oklab, white 18%, transparent),
       0 4px 12px -4px color-mix(in oklab, var(--color-primary) 45%, transparent);
   }
-  &:active { transform: translateY(0); filter: brightness(0.97); }
+  &:active {
+    transform: translateY(0);
+    filter: brightness(0.97);
+  }
 }
 
 /* Secondary CTA — quiet ghost that adapts to both themes. */
@@ -998,27 +1373,31 @@ html:not(.dark) .text-glow-teal {
   background: transparent;
   border: 1px solid var(--color-border);
   border-radius: 0.625rem;
-  transition: color 150ms ease, border-color 150ms ease, transform 150ms ease;
-  &:hover { color: var(--color-emerald-elixir); border-color: color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent); transform: translateY(-1px); }
-  &:active { transform: translateY(0); }
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+  &:hover {
+    color: var(--color-emerald-elixir);
+    border-color: color-mix(in oklab, var(--color-emerald-elixir) 55%, transparent);
+    transform: translateY(-1px);
+  }
+  &:active {
+    transform: translateY(0);
+  }
 }
 
 /* ── About page backdrops — theme-aware pairs (public/about-us-page/) ────────
    Light/dark versions of the same scene swap on the root `.dark` class. Used as
    a fixed atmosphere layer + the hero art on /about. */
-.about-page-backdrop {
-  background-image: url("/about-us-page/about-page-light.jpg");
-  background-size: cover;
-  background-position: top center;
-}
-.dark .about-page-backdrop { background-image: url("/about-us-page/about-page-dark.jpg"); }
-
 .about-hero-art {
   background-image: url("/about-us-page/about-hero-light.jpg");
   background-size: cover;
   background-position: center 28%;
 }
-.dark .about-hero-art { background-image: url("/about-us-page/about-hero-dark.jpg"); }
+.dark .about-hero-art {
+  background-image: url("/about-us-page/about-hero-dark.jpg");
+}
 
 /* ── Auth screens (login / signup / educator) — cinematic full-bleed art ────
    Reuses the theme-aware alchemy-hall pair; a scrim in the component keeps the
@@ -1028,4 +1407,16 @@ html:not(.dark) .text-glow-teal {
   background-size: cover;
   background-position: center;
 }
-.dark .auth-backdrop { background-image: url("/about-us-page/about-hero-dark.jpg"); }
+.dark .auth-backdrop {
+  background-image: url("/about-us-page/about-hero-dark.jpg");
+}
+
+/* Scroll-reveal (components/PublicPage.tsx) sets opacity:0 inline until the
+   section scrolls into view. Without scripting nothing would ever reveal, so
+   show everything at once. */
+@media (scripting: none) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

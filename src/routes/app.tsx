@@ -3,7 +3,12 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Atom,
+  Binoculars,
   BookMarked,
+  BookOpen,
+  ChevronDown,
+  Hammer,
+  Landmark,
   Scale,
   Gauge,
   ClipboardList,
@@ -38,10 +43,12 @@ import {
 import { ARCADE_HIDDEN, StudentShell } from "../components/StudentShell";
 import { PageHeader } from "../components/PageHeader";
 import { RequireRole } from "../components/RequireRole";
-import { useUserProfile, type Mastery, type StudentProfile } from "../lib/profile";
+import { HubTabs } from "../components/HubTabs";
+import { ClassJoinCard } from "../components/ClassJoinCard";
+import { useUserProfile, type StudentProfile } from "../lib/profile";
+import { missionDone, useClassAssignments } from "../lib/teacher";
 import { CRAFTS, TIERS, computeCraft, syncCraft } from "../lib/craft";
 import { useHiddenModules } from "../lib/moduleVisibility";
-import { requestToJoinClass, cancelJoinRequest } from "../lib/teacher";
 import { nextGuideStep } from "../lib/guide";
 import { usePlatform } from "../lib/platform";
 
@@ -77,6 +84,29 @@ const MODULE_GROUPS = [
   "Prove Your Craft",
   "Field Work",
 ];
+
+/**
+ * One pillar per chapter on the home grid (owner, 2026-11-29: "full pillars —
+ * The Bench as a card — then when hovered or tapped it shows the cards
+ * inside"). The emblem and the one-line promise are the pillar's closed face;
+ * the modules are revealed inside it.
+ */
+const CHAPTER_META: Record<string, { icon: typeof Atom; blurb: string }> = {
+  "The Bench": { icon: Hammer, blurb: "Your cards, your path, today's rite and your assignments." },
+  Foundations: { icon: Landmark, blurb: "Safety, atoms, the periodic table and states of matter." },
+  "The Study": { icon: BookOpen, blurb: "Guided lessons with spaced review." },
+  "Molecules & Reactions": {
+    icon: Atom,
+    blurb: "Shapes, bonds, reactions, equations and the Codex.",
+  },
+  "Advanced Labs": {
+    icon: FlaskConical,
+    blurb: "Gases, solutions, heat, rates, equilibrium, electrochemistry, titration, decay.",
+  },
+  "Prove Your Craft": { icon: Trophy, blurb: "Trials that earn stars and fill the ladder." },
+  "Field Work": { icon: Binoculars, blurb: "Scan the cards and hunt elements in the real world." },
+  "The Arcade": { icon: Swords, blurb: "Games and rewards, apart from the learning path." },
+};
 
 // Every module, grouped by chapter in the Grimoire Guide's recommended order
 // (bench first, then foundations → theory → reactions → labs → proving it).
@@ -386,13 +416,6 @@ const BADGE_META: Record<string, { label: string; desc: string }> = {
   },
 };
 
-const MASTERY_META: Record<Mastery, { label: string; color: string }> = {
-  "not-started": { label: "Not started", color: "var(--color-parchment)" },
-  developing: { label: "Developing", color: "var(--color-gold)" },
-  proficient: { label: "Proficient", color: "var(--color-emerald-elixir)" },
-  mastered: { label: "Mastered", color: "var(--color-wraith)" },
-};
-
 /** The one label recipe used on this page. */
 const LABEL = "text-[11px] uppercase tracking-[0.14em] text-parchment/50";
 
@@ -410,125 +433,18 @@ function SectionRule({ children }: { children: ReactNode }) {
   );
 }
 
-function ClassRow({
-  uid,
-  profile,
-}: {
-  uid: string | null;
-  profile: ReturnType<typeof useUserProfile>["profile"];
-}) {
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
-  const [joining, setJoining] = useState(false);
-
-  if (profile?.classId) {
-    return (
-      <div className="glass flex items-center gap-3.5 rounded-2xl p-5 lg:w-80 lg:flex-shrink-0">
-        <span className="orb-rune h-11 w-11 text-gold">
-          <Users className="h-4.5 w-4.5" />
-        </span>
-        <div className="min-w-0">
-          <p className={LABEL}>Your class</p>
-          <p className="mt-0.5 truncate font-ui text-base font-semibold text-spectral">
-            {profile.className}
-          </p>
-          <p className="mt-0.5 font-serif text-sm text-parchment/70">
-            Your teacher sees your progress here.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Awaiting the teacher's acceptance.
-  if (profile?.pendingClassId) {
-    const cancel = async () => {
-      if (!uid || !profile.pendingClassId) return;
-      await cancelJoinRequest(uid, profile.pendingClassId);
-    };
-    return (
-      <div className="glass flex flex-col gap-2 rounded-2xl p-5 lg:w-80 lg:flex-shrink-0">
-        <div className="flex items-center gap-3.5">
-          <span className="orb-rune h-11 w-11 text-gold">
-            <Users className="h-4.5 w-4.5" />
-          </span>
-          <div className="min-w-0">
-            <p className={LABEL}>Request sent</p>
-            <p className="mt-0.5 truncate font-ui text-base font-semibold text-spectral">{profile.pendingClassName}</p>
-          </div>
-        </div>
-        <p className="font-serif text-sm text-parchment/70">Waiting for your teacher to accept you into the class.</p>
-        <button onClick={cancel} className="self-start text-[11px] font-semibold uppercase tracking-[0.1em] text-crimson/75 transition hover:text-crimson">
-          Cancel request
-        </button>
-      </div>
-    );
-  }
-
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setJoining(true);
-    const res = await requestToJoinClass(
-      { uid: uid ?? "", name: profile?.displayName ?? null, email: profile?.email ?? null },
-      code,
-    );
-    if (res.status === "invalid") setError("That code doesn't match any class.");
-    else if (res.status === "expired") setError("That code has expired — ask your teacher for a fresh one.");
-    else setCode("");
-    setJoining(false);
-  };
-
-  return (
-    <div className="glass flex flex-col justify-center gap-3 rounded-2xl p-5 lg:w-80 lg:flex-shrink-0">
-      <div className="flex items-center gap-3.5">
-        <span className="orb-rune h-11 w-11 text-gold">
-          <Users className="h-4.5 w-4.5" />
-        </span>
-        <div className="min-w-0">
-          <p className={LABEL}>Join your class</p>
-          <p className="mt-0.5 font-serif text-sm text-parchment/70">
-            Got a code from your teacher?
-          </p>
-        </div>
-      </div>
-      <form onSubmit={join} className="flex gap-2">
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="ABC123"
-          maxLength={6}
-          aria-label="Class code"
-          className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-center font-ui text-sm font-semibold tracking-[0.3em] uppercase text-spectral placeholder:font-normal placeholder:tracking-[0.2em] placeholder:text-parchment/35 outline-none transition-colors focus:border-emerald-elixir"
-          style={{
-            background: "color-mix(in oklab, var(--color-mist) 60%, transparent)",
-          }}
-        />
-        <button
-          type="submit"
-          disabled={joining || code.length < 4}
-          className="btn-arcane btn-arcane-hover flex-shrink-0 text-xs disabled:opacity-60"
-        >
-          Request
-        </button>
-      </form>
-      {error && <span className="text-xs text-crimson">{error}</span>}
-    </div>
-  );
-}
-
 /**
  * The Craft — tiered mastery ladder. Fills only on real proof (trial ≥2★,
  * Study topics done, compounds forged); gold diamonds mark each rank.
  */
 // Rank emblems (public/ui) — one medal per craft tier, ascending in prestige.
 const TIER_MEDALS = [
-  "/ui/medal-ore.png",          // Novice
-  "/ui/badge-silver.png",       // Initiate
-  "/ui/medal-crystals.png",     // Apprentice
+  "/ui/medal-ore.png", // Novice
+  "/ui/badge-silver.png", // Initiate
+  "/ui/medal-crystals.png", // Apprentice
   "/ui/medal-crystal-ball.png", // Adept
-  "/ui/medal-potion.png",       // Magister
-  "/ui/emblem-atom.png",        // Archalchemist
+  "/ui/medal-potion.png", // Magister
+  "/ui/emblem-atom.png", // Archalchemist
 ];
 
 function CraftBar({ profile }: { profile: StudentProfile }) {
@@ -541,9 +457,12 @@ function CraftBar({ profile }: { profile: StudentProfile }) {
   return (
     <div className="glass mb-6 rounded-2xl p-5" data-tour="craft">
       <div className="flex flex-wrap items-center gap-3.5">
-        <img src={TIER_MEDALS[tier] ?? TIER_MEDALS[0]} alt={cur.name}
+        <img
+          src={TIER_MEDALS[tier] ?? TIER_MEDALS[0]}
+          alt={cur.name}
           className="h-14 w-14 flex-shrink-0 object-contain"
-          style={{ filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.4))" }} />
+          style={{ filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.4))" }}
+        />
         <div className="min-w-0 flex-1">
           <p className={LABEL}>Your craft · rank</p>
           <p className="mt-0.5 font-ui text-base font-semibold text-gold">{cur.name}</p>
@@ -617,12 +536,18 @@ function StudentHub() {
   }, [uid, profile]);
   const nextStep = nextGuideStep(profile);
   const name = profile?.displayName?.split(" ")[0] ?? profile?.email?.split("@")[0] ?? "Apprentice";
-  const grades = profile?.grades ?? {};
-  const mastery = profile?.mastery ?? {};
-  const gradeEntries = Object.entries(grades);
-  const masteryEntries = Object.entries(mastery);
-  const hasProgress = gradeEntries.length > 0 || masteryEntries.length > 0;
   const badges = (profile?.badges ?? []).filter((b) => BADGE_META[b]);
+
+  // The class's assignments (quizzes + missions) — the count sits at the top
+  // of the dashboard for an enrolled student (owner 2026-11-30). "To do" is
+  // live: a quiz with no result, a mission with an unpractised target.
+  const classId = profile?.classId ?? null;
+  const { quizzes, missions } = useClassAssignments(classId);
+  const practice = profile?.practice ?? {};
+  const assigned = quizzes.length + missions.length;
+  const todo =
+    quizzes.filter((q) => !profile?.assignmentResults?.[q.id]).length +
+    missions.filter((m) => !missionDone(m, practice)).length;
 
   // Quiet inline stats for the header — anything at zero stays hidden.
   const streak = profile?.starterStreak?.count ?? 0;
@@ -633,10 +558,7 @@ function StudentHub() {
     stats.push({
       key: "streak",
       node: (
-        <span
-          className="inline-flex items-center gap-1"
-          title="Consecutive days of Daily Starters"
-        >
+        <span className="inline-flex items-center gap-1" title="Consecutive days of Daily Starters">
           <Flame className="h-3.5 w-3.5" />
           {streak}-day streak
         </span>
@@ -656,69 +578,173 @@ function StudentHub() {
         </span>
       ),
     });
+  // Badges earned in the app (e.g. from the AR Scanner's quick check).
+  if (badges.length > 0)
+    stats.push({
+      key: "badges",
+      node: (
+        <span
+          className="inline-flex items-center gap-1 text-gold"
+          title={badges.map((b) => BADGE_META[b].label).join(" · ")}
+        >
+          <Award className="h-3.5 w-3.5" />
+          {badges.length} {badges.length === 1 ? "badge" : "badges"}
+        </span>
+      ),
+    });
 
-  const renderCard = (m: ModuleRow) => {
+  // ── Chapter pillars ──────────────────────────────────────────────────────
+  // One tall pillar per chapter. Mouse: hovering opens it; clicking pins it.
+  // Touch (no hover): tapping toggles. Keyboard: focusing a pillar opens it,
+  // Escape closes a pinned one. Only one pillar is open at a time.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const shown = pinned ?? hovered;
+
+  const renderModule = (m: ModuleRow) => {
     const live = m.status === "live";
     const recommended = nextStep?.to === m.to;
     const mobileOnly = m.arOnly && platform.ready && !platform.arCapable;
-    // Compact row card — icon beside a one-line summary keeps every chapter's
-    // grid short, so more of the bench fits on screen without scrolling.
-    const card = (
-      <div className="glass relative flex h-full items-center gap-3 rounded-2xl p-3 text-left">
-        {recommended && (
-          <span
-            className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-emerald-elixir"
-            title="Up next on your Guide path"
-          />
-        )}
-        <span className="emblem-arcane h-9 w-9 flex-shrink-0">
+    const row = (
+      <div className="relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors group-hover:bg-gold/8 group-focus-visible:bg-gold/8">
+        <span className="emblem-arcane h-11 w-11 flex-shrink-0">
           <m.icon
-            className={`relative h-4 w-4 transition-colors ${
-              recommended ? "text-emerald-elixir" : "text-gold"
-            }`}
+            className={`relative h-5 w-5 ${recommended ? "text-emerald-elixir" : "text-gold"}`}
           />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
-            <span className="truncate font-serif text-sm font-semibold tracking-wide text-spectral">
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-serif text-sm font-semibold leading-tight text-spectral">
               {m.title}
             </span>
-            {!live && <span className={`ml-auto flex-shrink-0 ${LABEL}`}>{STATUS_LABEL[m.status]}</span>}
-          </div>
-          <p
-            className="truncate font-serif text-[11px] italic leading-snug text-parchment/70"
-            title={m.desc}
-          >
+            {recommended && (
+              <span
+                className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-elixir"
+                title="Up next on your Guide path"
+              />
+            )}
+          </span>
+          <span className="block truncate font-serif text-[11px] italic leading-snug text-parchment/70">
             {m.desc}
-          </p>
-          {mobileOnly && <p className="mt-0.5 text-[10px] text-parchment/50">On mobile</p>}
-        </div>
+          </span>
+          {!live && <span className={`block ${LABEL}`}>{STATUS_LABEL[m.status]}</span>}
+          {mobileOnly && <span className="block text-[10px] text-parchment/50">On mobile</span>}
+        </span>
       </div>
     );
     return live ? (
-      <Link key={m.title} to={m.to as any} className="group block">
-        {card}
+      <Link key={m.title} to={m.to as any} className="group block rounded-xl outline-none">
+        {row}
       </Link>
     ) : (
-      <div key={m.title} className="cursor-not-allowed opacity-55" title="Needs AI setup">
-        {card}
+      <div key={m.title} className="group cursor-not-allowed opacity-55" title="Needs AI setup">
+        {row}
       </div>
     );
   };
 
-  const grid = (rows: ModuleRow[]) => (
-    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {rows.map(renderCard)}
-    </div>
-  );
+  const renderPillar = (group: string, rows: ModuleRow[]) => {
+    const meta = CHAPTER_META[group] ?? { icon: Atom, blurb: "" };
+    const Icon = meta.icon;
+    const open = shown === group;
+    const id = `pillar-${group.replace(/\W+/g, "-").toLowerCase()}`;
+    const hasNext = rows.some((m) => nextStep?.to === m.to);
+    return (
+      <div
+        key={group}
+        className={`glass relative flex min-h-[18rem] flex-col rounded-2xl transition-all duration-300 sm:min-h-[21rem] ${
+          open ? "-translate-y-0.5 ring-1 ring-gold/40" : ""
+        }`}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setHovered(group);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setHovered(null);
+        }}
+        // Keyboard focus opens the pillar; pointer focus must not, or a tap's
+        // pointerdown re-lays the face out before pointerup and the click is
+        // lost (phones needed three taps — 2026-11-30 end-to-end run).
+        onFocus={(e) => {
+          if (e.target.matches(":focus-visible")) setHovered(group);
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setPinned(null);
+        }}
+      >
+        {/* The pillar's face — always a button, so a tap/click toggles it. */}
+        <button
+          type="button"
+          onClick={() => {
+            // A tap also focuses the face, which `onFocus` treats as hover —
+            // so closing must clear BOTH, or a second tap on a phone does
+            // nothing (found in the 2026-11-30 end-to-end run).
+            const closing = pinned === group;
+            setPinned(closing ? null : group);
+            if (closing) setHovered(null);
+          }}
+          aria-expanded={open}
+          aria-controls={id}
+          className={`flex w-full flex-col items-center rounded-2xl px-3 text-center outline-none transition-all duration-300 focus-visible:ring-1 focus-visible:ring-gold/50 ${
+            open ? "flex-row gap-3 pb-2 pt-3 text-left sm:px-4" : "flex-1 justify-center pb-5 pt-6"
+          }`}
+        >
+          <span
+            className={`emblem-arcane flex-shrink-0 transition-all duration-300 ${open ? "h-11 w-11" : "h-20 w-20 sm:h-24 sm:w-24"}`}
+          >
+            <Icon
+              className={`relative transition-all duration-300 ${open ? "h-5 w-5" : "h-9 w-9 sm:h-11 sm:w-11"} ${hasNext ? "text-emerald-elixir" : "text-gold"}`}
+            />
+          </span>
+          <span className={`min-w-0 ${open ? "flex-1" : "mt-4"}`}>
+            <span
+              className={`block font-serif font-semibold leading-tight tracking-wide text-spectral ${open ? "truncate text-sm" : "text-base sm:text-lg"}`}
+            >
+              {group}
+            </span>
+            <span className={`mt-1 block ${LABEL}`}>
+              {rows.length} {rows.length === 1 ? "module" : "modules"}
+            </span>
+            {!open && meta.blurb && (
+              <span className="mx-auto mt-3 block max-w-[18rem] font-serif text-xs italic leading-snug text-parchment/70 sm:text-sm">
+                {meta.blurb}
+              </span>
+            )}
+          </span>
+          {open ? (
+            <ChevronDown className="h-4 w-4 flex-shrink-0 rotate-180 text-gold/70 transition-transform" />
+          ) : (
+            <span className="mt-4 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.2em] text-gold/70">
+              <span className="[@media(hover:none)]:hidden">Hover to open</span>
+              <span className="hidden [@media(hover:none)]:inline">Tap to open</span>
+              <ChevronDown className="h-3 w-3" />
+            </span>
+          )}
+        </button>
+
+        {/* The cards inside — revealed when the pillar is open. */}
+        {open && (
+          <div
+            id={id}
+            className="animate-card-pop flex flex-col gap-0.5 border-t border-gold/15 px-1.5 pb-2 pt-1.5"
+          >
+            {rows.map(renderModule)}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <StudentShell title="Home">
       <PageHeader
         eyebrow="Apprentice's Bench"
         title={`Welcome back, ${name}.`}
-        subtitle="Practise a module, then check back here for the scores and feedback your teacher posts."
+        subtitle="AlcheMix's own modules and trials. Your teacher's lessons, notices and assignments live in My Class."
         icon={GraduationCap}
+        hideNav
         right={
           stats.length > 0 ? (
             <div className="flex items-center gap-2 text-xs text-parchment/70">
@@ -733,62 +759,95 @@ function StudentHub() {
         }
       />
 
+      {/* The two halves of the student's world — My Class (the teacher's
+          postings) vs AlcheMix (the platform's modules). */}
+      <HubTabs active="alchemix" className={profile?.className ?? null} />
+
       {/* Top band — the continue card (the page's one strong accent) beside
           the class card, one balanced row on wide screens. */}
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-stretch">
-      {nextStep ? (
-        <Link
-          to={nextStep.to as any}
-          data-tour="continue"
-          className="group glass relative flex flex-1 items-center gap-4 overflow-hidden rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5"
-        >
-          {/* Teal wash bleeding in from the left edge + the spine marker,
+        {nextStep ? (
+          <Link
+            to={nextStep.to as any}
+            data-tour="continue"
+            className="group glass relative flex flex-1 items-center gap-4 overflow-hidden rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5"
+          >
+            {/* Teal wash bleeding in from the left edge + the spine marker,
               matching the rail's current-chapter signature. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 w-48"
-            style={{
-              background:
-                "linear-gradient(90deg, color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent), transparent)",
-            }}
-          />
-          <span
-            aria-hidden
-            className="absolute left-0 top-1/2 h-12 w-0.5 -translate-y-1/2 rounded-full"
-            style={{
-              background:
-                "linear-gradient(180deg, var(--color-emerald-elixir), var(--color-wraith))",
-            }}
-          />
-          <span className="orb-rune orb-rune-active h-12 w-12 text-emerald-elixir">
-            <nextStep.icon className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={LABEL}>Continue your path</p>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 w-48"
+              style={{
+                background:
+                  "linear-gradient(90deg, color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent), transparent)",
+              }}
+            />
+            <span
+              aria-hidden
+              className="absolute left-0 top-1/2 h-12 w-0.5 -translate-y-1/2 rounded-full"
+              style={{
+                background:
+                  "linear-gradient(180deg, var(--color-emerald-elixir), var(--color-wraith))",
+              }}
+            />
+            <span className="orb-rune orb-rune-active h-12 w-12 text-emerald-elixir">
+              <nextStep.icon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={LABEL}>Continue your path</p>
+              <h2 className="mt-0.5 font-ui text-base font-semibold text-spectral">
+                {nextStep.title}
+              </h2>
+              <p className="mt-0.5 font-serif text-sm text-parchment/70">{nextStep.why}</p>
+            </div>
+            <span className="flex flex-shrink-0 items-center gap-1.5 text-sm font-semibold text-emerald-elixir">
+              Open
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+            </span>
+          </Link>
+        ) : (
+          <div className="glass flex-1 rounded-2xl p-5">
+            <p className={LABEL}>Path complete</p>
             <h2 className="mt-0.5 font-ui text-base font-semibold text-spectral">
-              {nextStep.title}
+              You've walked the whole Guide, {name}.
             </h2>
-            <p className="mt-0.5 font-serif text-sm text-parchment/70">{nextStep.why}</p>
+            <p className="mt-0.5 font-serif text-sm text-parchment/70">
+              Every step is done — keep your streak alight, or revisit any module below.
+            </p>
           </div>
-          <span className="flex flex-shrink-0 items-center gap-1.5 text-sm font-semibold text-emerald-elixir">
-            Open
-            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-          </span>
-        </Link>
-      ) : (
-        <div className="glass flex-1 rounded-2xl p-5">
-          <p className={LABEL}>Path complete</p>
-          <h2 className="mt-0.5 font-ui text-base font-semibold text-spectral">
-            You've walked the whole Guide, {name}.
-          </h2>
-          <p className="mt-0.5 font-serif text-sm text-parchment/70">
-            Every step is done — keep your streak alight, or revisit any module below.
-          </p>
-        </div>
-      )}
+        )}
 
-      {/* Class enrolment card — the row's quieter right half. */}
-      <ClassRow uid={uid} profile={profile} />
+        {/* Class enrolment card — the row's quieter right half (opens My Class). */}
+        {classId && (
+          <Link
+            to="/assignments"
+            className="glass group relative flex items-center gap-3.5 overflow-hidden rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5 lg:w-72 lg:flex-shrink-0"
+          >
+            <span
+              className={`orb-rune h-11 w-11 ${todo > 0 ? "orb-rune-active text-emerald-elixir" : "text-gold"}`}
+            >
+              <ClipboardList className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={LABEL}>Assignments</p>
+              <p className="mt-0.5 font-ui text-2xl font-semibold leading-none text-spectral">
+                {assigned}
+                <span className="ml-1.5 font-serif text-sm font-normal text-parchment/70">
+                  assigned
+                </span>
+              </p>
+              <p className="mt-1 font-serif text-sm text-parchment/70">
+                {assigned === 0
+                  ? "Nothing posted yet."
+                  : todo > 0
+                    ? `${todo} still to do`
+                    : "All done — nice work."}
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 flex-shrink-0 text-emerald-elixir transition-transform duration-200 group-hover:translate-x-1" />
+          </Link>
+        )}
+        <ClassJoinCard uid={uid} profile={profile} />
       </div>
 
       {/* The Craft — tiered mastery ladder over the learning modules. */}
@@ -799,116 +858,32 @@ function StudentHub() {
         <p className="mb-2 flex items-center gap-2 text-sm text-parchment/70">
           <ScanLine className="h-4 w-4 flex-shrink-0 text-gold" />
           <span>
-            You're on the <span className="font-ui font-medium text-spectral">mobile companion</span>{" "}
-            — AR Scanner and Scavenger Hunt live here; open AlcheMix on a computer for deep study.
+            You're on the{" "}
+            <span className="font-ui font-medium text-spectral">mobile companion</span> — AR Scanner
+            and Scavenger Hunt live here; open AlcheMix on a computer for deep study.
           </span>
         </p>
       )}
 
-      {/* Learning modules — monochrome card grid under chapter labels. */}
-      <section>
-        {MODULE_GROUPS.map((group) => {
-          const rows = MODULES.filter((m) => m.group === group && !hiddenModules.has(m.to));
-          if (rows.length === 0) return null;
-          return (
-            <Fragment key={group}>
-              <SectionRule>{group}</SectionRule>
-              {grid(rows)}
-            </Fragment>
-          );
-        })}
-      </section>
-
-      {/* The Arcade — games & rewards, kept apart from the learning path.
-          Hidden entirely while the curator has its modules curated out, or
-          while the Arcade is benched (ARCADE_HIDDEN in StudentShell). */}
-      {(() => {
-        if (ARCADE_HIDDEN) return null;
-        const rows = ARCADE.filter((m) => !hiddenModules.has(m.to));
-        if (rows.length === 0) return null;
-        return (
-          <section className="mt-6">
-            <SectionRule>The Arcade — games & rewards</SectionRule>
-            {grid(rows)}
-          </section>
-        );
-      })()}
-
-      {/* My Progress — populated by the teacher. */}
-      <section className="mt-6 mb-4">
-        <SectionRule>My Progress</SectionRule>
-
-        {/* Badges earned in the app (e.g. from the AR Scanner's quick check). */}
-        {badges.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {badges.map((b) => (
-              <span
-                key={b}
-                title={BADGE_META[b].desc}
-                className="inline-flex items-center gap-1 text-xs text-gold"
-              >
-                <Award className="h-3.5 w-3.5" /> {BADGE_META[b].label}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {!hasProgress ? (
-          <p className="text-sm text-parchment/60">
-            Your teacher hasn't posted scores yet — they'll appear here.
-          </p>
-        ) : (
-          <div className="glass rounded-2xl px-5 py-1">
-            {gradeEntries.map(([topic, g], i) => {
-              const pct = g.outOf > 0 ? Math.round((g.score / g.outOf) * 100) : 0;
-              return (
-                <div
-                  key={topic}
-                  className={`flex items-center gap-4 py-3 ${i > 0 ? "border-t" : ""}`}
-                  style={{ borderColor: "var(--color-border)" }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="font-ui text-sm font-medium capitalize">{topic}</div>
-                    {g.feedback && (
-                      <div className="truncate text-xs text-parchment/60">{g.feedback}</div>
-                    )}
-                  </div>
-                  {mastery[topic] && (
-                    <span
-                      className="text-[11px] uppercase tracking-[0.14em]"
-                      style={{ color: MASTERY_META[mastery[topic]].color }}
-                    >
-                      {MASTERY_META[mastery[topic]].label}
-                    </span>
-                  )}
-                  <span className="flex-shrink-0 font-ui text-sm font-medium text-teal">
-                    {g.score}/{g.outOf} <span className="text-parchment/50">({pct}%)</span>
-                  </span>
-                </div>
-              );
-            })}
-            {/* topics with mastery but no numeric grade */}
-            {masteryEntries
-              .filter(([t]) => !grades[t])
-              .map(([topic, m], i) => (
-                <div
-                  key={topic}
-                  className={`flex items-center gap-4 py-3 ${
-                    i > 0 || gradeEntries.length > 0 ? "border-t" : ""
-                  }`}
-                  style={{ borderColor: "var(--color-border)" }}
-                >
-                  <div className="flex-1 font-ui text-sm font-medium capitalize">{topic}</div>
-                  <span
-                    className="text-[11px] uppercase tracking-[0.14em]"
-                    style={{ color: MASTERY_META[m].color }}
-                  >
-                    {MASTERY_META[m].label}
-                  </span>
-                </div>
-              ))}
-          </div>
-        )}
+      {/* Learning chapters — one pillar each; the modules live inside. The
+          Arcade stays last, and only while it isn't benched. */}
+      <section className="mt-8">
+        <SectionRule>The chapters — hover or tap a pillar to open it</SectionRule>
+        {/* Three big pillars per row from lg (owner 2026-11-30); two-up on
+            phones per the 2026-11-29 instruction. */}
+        <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-3">
+          {MODULE_GROUPS.map((group) => {
+            const rows = MODULES.filter((m) => m.group === group && !hiddenModules.has(m.to));
+            if (rows.length === 0) return null;
+            return renderPillar(group, rows);
+          })}
+          {(() => {
+            if (ARCADE_HIDDEN) return null;
+            const rows = ARCADE.filter((m) => !hiddenModules.has(m.to));
+            if (rows.length === 0) return null;
+            return renderPillar("The Arcade", rows);
+          })()}
+        </div>
       </section>
     </StudentShell>
   );

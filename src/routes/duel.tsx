@@ -84,9 +84,11 @@ const DIFFICULTIES: {
 function Formula({ f, className }: { f: string; className?: string }) {
   return (
     <span className={className}>
-      {f.split(/(\d+)/).map((part, i) =>
-        /^\d+$/.test(part) ? <sub key={i}>{part}</sub> : <span key={i}>{part}</span>,
-      )}
+      {f
+        .split(/(\d+)/)
+        .map((part, i) =>
+          /^\d+$/.test(part) ? <sub key={i}>{part}</sub> : <span key={i}>{part}</span>,
+        )}
     </span>
   );
 }
@@ -265,7 +267,7 @@ function IntroScreen({
         <FlaskConical className="h-4 w-4" style={{ color: GOLD }} /> Draft your hand
       </h2>
       <p className="mb-3 px-1 text-xs text-parchment/60">
-        Pick exactly 4 of the 12 element cards — or pick none and let fate draw for you. Your rival
+        Pick exactly 4 of the 20 element cards — or pick none and let fate draw for you. Your rival
         draws from what remains: one card set, no duplicates on the table.
       </p>
       <div className="mb-2 flex flex-wrap gap-2">
@@ -488,7 +490,12 @@ function BattleScreen({
         </div>
 
         {/* Your field */}
-        <FieldRow label="Your field" side={duel.sides[0]} flashIds={flashIds} forgedIds={forgedIds} />
+        <FieldRow
+          label="Your field"
+          side={duel.sides[0]}
+          flashIds={flashIds}
+          forgedIds={forgedIds}
+        />
 
         {/* ── Actions ── */}
         <div className="mt-5">
@@ -653,7 +660,9 @@ function LogLine({ e, fresh }: { e: LogEvent; fresh: boolean }) {
       }`}
       style={{
         color:
-          e.kind === "round" ? "var(--color-parchment)" : "color-mix(in oklab, var(--color-parchment) 85%, transparent)",
+          e.kind === "round"
+            ? "var(--color-parchment)"
+            : "color-mix(in oklab, var(--color-parchment) 85%, transparent)",
       }}
     >
       {e.kind !== "round" && (
@@ -730,7 +739,9 @@ function FieldRow({
   return (
     <div>
       <p className="mb-2 px-1 text-[10px] uppercase tracking-[0.25em] text-parchment/45">{label}</p>
-      <div className={`flex flex-wrap items-stretch gap-3 ${mirrored ? "flex-row-reverse justify-end" : ""}`}>
+      <div
+        className={`flex flex-wrap items-stretch gap-3 ${mirrored ? "flex-row-reverse justify-end" : ""}`}
+      >
         <CardFace
           card={active}
           big
@@ -785,7 +796,9 @@ function CardFace({
           {card.hp}/{card.maxHp}
         </span>
       </div>
-      <p className={`mt-1 leading-tight text-spectral ${big ? "font-ui font-medium text-sm" : "text-[9px]"}`}>
+      <p
+        className={`mt-1 leading-tight text-spectral ${big ? "font-ui font-medium text-sm" : "text-[9px]"}`}
+      >
         {card.name}
       </p>
 
@@ -800,7 +813,9 @@ function CardFace({
         />
       </div>
 
-      <div className={`${big ? "mt-2 text-[10px]" : "mt-1 text-[8px]"} flex items-center gap-1.5 text-parchment/70`}>
+      <div
+        className={`${big ? "mt-2 text-[10px]" : "mt-1 text-[8px]"} flex items-center gap-1.5 text-parchment/70`}
+      >
         <span className="inline-flex items-center gap-0.5">
           <Swords className="h-3 w-3" style={{ color: ACCENT }} /> {card.atk}
         </span>
@@ -913,9 +928,14 @@ function EndScreen({
             } of your reagents still stand.`
           : `${diff.title} outlasted you after ${duel.round} rounds — study your rival's surviving reagents and duel again. Every defeat teaches a reaction.`}
       </p>
-      <p className="mt-3 inline-flex items-center gap-1.5 font-ui font-medium text-sm" style={{ color: GOLD }}>
+      <p
+        className="mt-3 inline-flex items-center gap-1.5 font-ui font-medium text-sm"
+        style={{ color: GOLD }}
+      >
         <Coins className="h-4 w-4" />
-        {won ? `${diff.aurum} aurum added to your purse.` : "No aurum this time — the purse awaits your victory."}
+        {won
+          ? `${diff.aurum} aurum added to your purse.`
+          : "No aurum this time — the purse awaits your victory."}
       </p>
 
       <div className="mt-5 flex flex-wrap justify-center gap-2">

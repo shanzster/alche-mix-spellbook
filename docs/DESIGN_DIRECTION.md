@@ -127,9 +127,13 @@ teacher and admin consoles mirror it so the whole product feels like one book.
   “More” carries the active top-marker when the current section lives inside it.
   On desktop the rail just scrolls (`scroll-slim`, `overflow-y-auto`).
 - **Guest `FloatingNav` (landing/marketing)** is a DIFFERENT pattern — a single
-  centred pill with the logo orb seated in its middle. On mobile the six links
-  collapse behind a hamburger (glass sheet under the pill); the pill keeps only
-  logo + theme + auth so it can't overflow a narrow phone.
+  glass pill **pinned to the left edge** with the logo orb as its FIRST item
+  and the six links after it in reading order (owner 2026-11-30: "far left",
+  "I need margins", "logo far left"). The side margin grows with the viewport
+  (`px-3` / `md:px-8` / `xl:px-12`) and the theme + auth controls on the right
+  use the same inset. On mobile the six links collapse behind a hamburger
+  (glass sheet aligned left under the pill); the pill keeps only logo + menu +
+  theme + auth so it can't overflow a narrow phone.
 
 ## 8 · Technical guardrails (learned the hard way)
 
@@ -472,3 +476,87 @@ arcane wash — it is a LEDGER: a registrar's book.
 Character lives in the spine, the rule, and one content moment; the
 records stay quiet. The teacher/admin consoles may adopt the ledger shell
 later; until then they keep their existing shells.
+
+### Addendum (2026-11-28) — reviewer round: two halves, labelled demos, a way out
+
+- **The student hub has TWO halves, shown as one separator.** `HubTabs`
+  (`src/components/HubTabs.tsx`) sits at the top of both `/app` and `/class`:
+  **My Class** (what the TEACHER posts — lessons, notices, assignments) and
+  **AlcheMix** (the platform's own modules). Same glass strip, same orb icons,
+  teal active state; the subtitle under each name says what lives there. Do
+  not fold teacher-posted content into the module grid again.
+- **Chapters are pillars (2026-11-29, supersedes the portrait grid).** The
+  home grid is ONE row of tall `glass` pillars, one per chapter (The Bench,
+  Foundations, The Study, Molecules & Reactions, Advanced Labs, Prove Your
+  Craft, Field Work, + The Arcade when unbenched): a large `emblem-arcane`
+  (h-20) chapter icon, the chapter name, "N modules", a one-line promise and a
+  "Hover to open" / "Tap to open" hint. Hover (mouse) or tap (touch) opens the
+  pillar in place: the face shrinks to a header row and the modules inside
+  appear as compact rows (h-11 emblem · name · one-line summary). Click pins,
+  Escape unpins, focus opens for keyboards; only one pillar is open at a time.
+  Two-up on phones, three-up from `lg` (owner 2026-11-30: "3 big cards in 1 row" — supersedes seven-up on 2xl). The owner's words: "full pillars (The
+  Bench — card) then when hovered or tapped, it will show the cards inside".
+- **Every live demo wears a label.** A simulation or forge embedded on a
+  marketing page must be preceded by a plain eyebrow ("What you're looking
+  at"), one sentence of explanation and a one-line "Try it" instruction. Live
+  demos live on How It Works only; other pages link to them.
+- **Account menu, everywhere.** `AccountMenu` (avatar + first name → glass
+  sheet: name, email, role, My Class, Sign out) sits top-right beside the
+  theme toggle on desktop and inside the mobile top bar. Sign-out is never
+  only an icon at the foot of a rail again. Sessions end after 45 idle minutes
+  (`lib/session.ts`); the door explains why.
+- **Codes are never the same colour.** School code = gold, class code = teal,
+  on every surface that shows them (teacher Classes tab, school console, the
+  School Door). The School Door is three labelled steps with a step rail.
+- **Public nav reads start-to-end**: How It Works · Elements · The Cards |
+  Lexicon · For Schools · About. The public card page is "The Cards" — the
+  in-app collection keeps the name Grimoire.
+- **One forging legend (2026-11-29).** `ForgeLegend` is the only way forging
+  is explained on a marketing page: base cards → a **gold-framed compound**
+  with an emerald bond pill, or the **amber, dashed "The Alchemist counsels"**.
+  Every live forge (landing `ForgeRite`, `MiniForge`, and the student forge
+  when it is next touched) takes its result styles from
+  `src/components/ForgeLegend.tsx` — never restyle a forge result locally.
+  The legend sits on `/`, `/learn`, `/schools` and `/about`.
+- **Sources before story.** The landing's trust strip (IUPAC · UN GHS · DepEd
+  · PISA) sits directly under Chapter I. Credibility content belongs there,
+  not on About.
+- **My Profile (2026-11-29).** The picture is a gold-ringed circle (h-28) with
+  a teal initial fallback; "Upload a picture" is a `btn-arcane`, "Remove" is
+  quiet crimson text. Cards: picture · name (edit in place, three name parts)
+  · account facts (`Fact` label-over-value) · craft + tallies (`emblem-arcane`
+  h-10 tiles, three-up) · session row with Sign out. Images are prepared in
+  the browser (`lib/avatar.ts`) and stored inline — no Storage bucket.
+
+### Addendum (2026-11-30) — ONE public-page system (`PublicPage.tsx`)
+
+Owner: "landing page and about page and every other page … should at least be
+consistent in layout and page styling" (Elements keeps its own layout).
+
+- **Every guest page is built from `src/components/PublicPage.tsx`** — `/`,
+  /about, /learn, /grimoire, /lexicon, /schools. Do not hand-roll a shell,
+  hero, section head or footer on a marketing page again; extend the kit.
+- **Shell**: `PublicShell` = `grimoire-skin bg-arcane` + the `bg-arcane-stars`
+  layer, `FloatingNav`, the page, the workbench band, and ONE footer line
+  ("✦ AlcheMix — Augmented Chemistry Education ✦"). Full-page art backdrops
+  are retired on guest pages; page-specific art belongs in the hero only (the
+  landing ceremony, the About hall) via `PageHero`'s `art` slot.
+- **Hero**: `PageHero` — `EYEBROW` (10/12 px, 0.3–0.4em tracking, gold) ·
+  `HERO_TITLE` (2.6rem → 7xl Cinzel) · one plain serif lede (max-w-2xl) · an
+  optional ✦-separated contents line · CTA row · optional seal/emblem.
+  `pt-28 md:pt-36`, no viewport-height heroes except the landing ceremony.
+- **Rhythm**: `Section` = `py-12 md:py-16` on a `WIDTH` container (`wide`
+  6xl default · `default` 5xl · `prose` 4xl · `narrow` 3xl); `spacing="tight"`
+  only for a run of adjacent panels (About's chapters).
+- **Heads**: `SectionHead` = `EYEBROW` + `TITLE` (`text-3xl sm:text-4xl
+  md:text-5xl`), optional italic serif `sub`, optional `mg-num` numeral and an
+  emblem above. One scale everywhere — centred or left-aligned.
+- **Plates**: content sits on `ink-panel` (square corners, double gold rule).
+  `parchment-border` is reserved for depictions of the printed cards. Art is a
+  `PLATE` (gold hairline + deep shadow). Seals use `Seal`.
+- **Close**: every page ends on a `ClosingPlate` (seal · eyebrow · title ·
+  italic body · CTAs · footnote) — the landing keeps its own summons plate,
+  which the component mirrors.
+- **Student hub pillars are three per row** (owner: "3 big cards in 1 row"),
+  the My Progress ledger is gone, and an enrolled student sees an
+  **Assignments** card (total assigned + "N still to do") in the top band.

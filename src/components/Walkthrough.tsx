@@ -37,6 +37,12 @@ const PAGE_HEADER = ['[data-tour="page-header"]'];
 const ALL_TOUR_STEPS: TourStep[] = [
   {
     to: "/app",
+    title: "Two halves of the book",
+    body: "My Class is what your teacher posts — lessons, notices, quizzes. AlcheMix is the platform's own modules and trials. Switch between them here.",
+    anchors: ['[data-tour="hub-tabs"]'],
+  },
+  {
+    to: "/app",
     title: "Your next step",
     body: "This card always knows where your path leads next — one click and you're back to learning.",
     anchors: ['[data-tour="continue"]'],
@@ -69,6 +75,12 @@ const ALL_TOUR_STEPS: TourStep[] = [
     to: "/starters",
     title: "Starters for Ten",
     body: "The daily ritual — ten quick questions that feed your review schedule and keep your streak alight.",
+    anchors: PAGE_HEADER,
+  },
+  {
+    to: "/class",
+    title: "My Class",
+    body: "Your school side of the book — the lessons and notices your teacher posts, and the door to your assignments.",
     anchors: PAGE_HEADER,
   },
   {

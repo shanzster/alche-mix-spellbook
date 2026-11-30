@@ -1799,3 +1799,459 @@ No source files touched; tsc/build not run (docs only).
   `lightningcss-win32-x64-msvc`, `@tailwindcss/oxide-win32-x64-msvc`) with
   `npm install --no-save` so `vite dev` starts. `npm run dev` itself fails
   (`vite` not on PATH via npm shim) — run `node node_modules/vite/bin/vite.js dev`.
+
+## 2026-11-28 (Saturday) — reviewer round: My Class, lessons, 3-step School Door, CMS, marketing restructure
+
+Owner pasted the reviewer's notes (Taglish) and asked to act on everything in
+the web app's scope (physical card design and the CBA document were explicitly
+out of scope). One build; verified with `npx tsc --noEmit` + `npm run build`.
+
+**Students — "separate the class from AlcheMix" / "no logout"**
+- New **My Class** page at `/class` (`src/routes/class.tsx`): the SCHOOL side of
+  the book — the teacher's **lessons** (new), the noticeboard (moved here from
+  `/assignments`), a counts-doorway to Assignments, and missions at a glance.
+  `HubTabs` (`src/components/HubTabs.tsx`) sits at the top of both `/app` and
+  `/class` as the "SCHOOL CLASS | ALCHEMIX" separator the reviewer asked for.
+  `My Class` is also in the student NAV (The Bench) and the walkthrough.
+- Hub (`/app`) module cards are now **portrait**: a large emblem over the name,
+  the one-line summary folded away until hover/focus (always shown on touch).
+  Six-up grid on wide screens. Hub header lost its redundant Back/Home pills.
+- `ClassJoinCard` (`src/components/ClassJoinCard.tsx`) replaces the hub's
+  inline ClassRow; enrolled → links to My Class.
+- **AccountMenu** (`src/components/AccountMenu.tsx`): avatar + first name,
+  top-right on desktop beside the theme toggle and in the mobile top bar —
+  name/email/role, My Class, **Sign out**. Phones had no sign-out before.
+- **Idle sign-out** (`src/lib/session.ts`, `useIdleSignOut`, 45 min): ends the
+  session on shared school machines; `/login` shows a one-line "you were signed
+  out after 45 minutes" notice (flag in sessionStorage).
+
+**School code vs class code — "nakakalito"; "not connected sila"**
+- The **School Door** (`/school-signup`) is now **three steps**: school code →
+  class code (must belong to that school) → account. Each code is labelled with
+  what it is for; the page states the security story (leaked class code alone
+  admits no one: must match the school, codes expire/regenerate, teacher
+  approves). Share link `?school=…&code=…` prefills both.
+- New public lookup **`schoolCodes/{CODE}`** (`src/lib/schools.ts`:
+  `resolveSchoolCodePublic`, `ensureSchoolCodeLookup`) — `schools` is
+  signed-in-only, so each school's code is mirrored to a get-only doc (id,
+  name, logo). Written on create/regenerate/branding-save; self-healed when the
+  school admin or super admin opens their console.
+- `schoolId` is now stamped on the student **at request time** (student's own
+  write) and **again at accept** (teacher write — rule widened), so the school
+  admin sees the student immediately (closes the 2026-11-25 simulator finding).
+- Teacher Classes tab: a **ShareCodes** block shows both codes (school in gold,
+  class in teal) and copies the two-code sign-up link.
+- **Confirm-password** fields on every account-creation form: new school (+
+  admin), add school admin (`/admin`), add teacher (`/school`).
+
+**Teacher — "lesson posted by teacher wala"**
+- New **Lessons** tab in `/teacher` (`LessonsTab`): title, body, outside links
+  (label + URL, validated http(s)), AlcheMix modules to practise with (chips
+  from `MODULE_CATALOG`), pin, edit, delete. Stored as `classes/{id}.lessons[]`
+  (`LessonDef`, `saveLesson`/`deleteLesson`/`validateLesson` in
+  `src/lib/teacher.ts`); `useClassAssignments` now also returns `lessons` and
+  `teacherName`. Bulletin copy now says "My Class page".
+
+**CMS — "CMS required (CRUD), halos lahat"**
+- New content layer `src/lib/content.ts`: Firestore `content/{landing|about|
+  plans|lexicon}` (store **D17**), `CONTENT_DEFAULTS` = the shipped copy so
+  every page renders fully with an empty database; `useContent`, `saveContent`,
+  `resetContent`; `useLexicon` merges built-in terms with admin additions/
+  overrides/hides. Rules: public read, super-admin write.
+- New super-admin **Content** tab (`/admin?tab=content`,
+  `src/components/content-admin/*`): draft-and-save editors for the landing
+  copy, About sections/colophon/privacy, For-Schools **plan tiers**, and the
+  Lexicon (R1 tables; override/hide built-ins; add terms with a mandatory
+  non-Wikipedia source). Reset-to-defaults behind a confirm.
+
+**Marketing pages — "kalat", "too much info", "no labels on the demos"**
+- `/` is one start-to-end read: hero → what it is (12 cards — the stray
+  "Twenty" is gone) → the five-step journey → the live forge demo under a
+  "What you're looking at" label → two doors → summons. Marginalia removed.
+- `/learn` is the sole home of the labelled 3D + forge demos and absorbs "How
+  the chemistry stays honest" + "What AlcheMix doesn't do" as "Our principles".
+- `/schools` drops the duplicated demos (callout → /learn), gains a **Plans**
+  section from the content doc (empty price → "Ask for a quote" — the owner
+  enters amounts in Admin → Content → Plans), rollout copy updated to the
+  two-code flow. `/about` trimmed to what/why/who/privacy, all from the CMS.
+- Public nav reordered start-to-end; `/grimoire` renamed **The Cards**.
+
+**Pending / not done here**
+- `firebase deploy --only firestore:rules` is required for: `content/*`,
+  `schoolCodes/*`, and the teacher's `schoolId` stamp on accept.
+- Plan tier **amounts** are blank until the owner enters them (CMS).
+- Reviewer items outside this scope: physical card presentation (logo,
+  palette, 3D elements) and the CBA figures.
+
+## 2026-11-30 (Monday) — End-to-end run of the student × teacher journey
+
+The owner asked whether the system works the way they want. Drove the live
+dev server (port 8080, against the real `alchemix-grimoire` project) with
+Playwright + the installed Chrome, as teacher, a throwaway student, school
+admin and super admin; desktop and a 390-px touch profile. Harness and 60+
+screenshots live in the session scratchpad (`e2e/`), not the repo. Test data
+(E2E lesson, notice, quiz, mission, score item, the student's roster entry,
+profile doc and Auth account) was removed afterwards; the class's expired
+join code was replaced with a fresh one because the run needed a valid code.
+
+**Works as mapped in `docs/JOURNEY.md`:** teacher/student/school/admin logins
+(role-locked doors) · join request → Accept → roster · Lessons, Bulletin,
+Quiz Builder (seed + save) and Missions all appear on the student's My Class /
+Assignments · quiz taken 2/3 → live results in Quiz Builder · Lithium
+mission in Atomic Builder auto-ticks the teacher's mission · Overview,
+Performance, Daily Starters, Collections, Evidence read the new student ·
+Gradebook Setup / Class record / CSV export / Insights render · Daily
+Starters with Gemini live · My Profile picture upload (inline JPEG) shows in
+the account menu · chapter pillars hover/pin/Escape on desktop · School-admin
+and super-admin consoles. Zero console errors on every page visited.
+
+**Fixed in this entry:**
+- `WeightedGradebook` add-item sent `topic: undefined` when the optional topic
+  was blank; the Firestore client rejects `undefined`, so EVERY topic-less
+  score item failed with "Couldn't save — check your connection". The key is
+  now omitted when empty.
+- Chapter pillars on touch: a tap's focus counted as hover and the face
+  re-laid-out before pointerup, so phones needed three taps and could not
+  close a pillar. Only `:focus-visible` (keyboard) opens now, and closing
+  clears both pinned and hovered.
+
+**Found, NOT fixed (owner-side or decisions):**
+- **The deployed Firestore rules are stale** (REST probes against the live
+  project): public `schoolCodes/*` read → 403 (the School Door's step 1 says
+  "Couldn't check that code right now" — new students cannot register),
+  public `content/*` read → 403 (CMS edits never reach the public pages; the
+  shipped defaults render), teacher write of `users.weightedScores` → 403
+  (no DepEd mark can be saved; legacy `grades` writes still pass). One
+  `firebase deploy --only firestore:rules` fixes all three; afterwards the
+  school/super admin opens their console once so `ensureSchoolCodeLookup`
+  backfills `schoolCodes/LSBTST`.
+- `PREVIEW_ALWAYS_OFFER = true` in `Walkthrough.tsx` re-offers the tour on
+  every Bench visit even after "I'll explore on my own" — owner preview mode,
+  must be `false` before students use it.
+- No console UI writes the legacy `grades`/`mastery` any more (only the
+  weighted gradebook exists), so the "Teacher's mark" column of the My
+  Progress ledger and the Overview's "grade a topic in the Gradebook and it
+  appears here" hint are unreachable — strengthens JOURNEY.md direction A.
+- Three of the four rostered students have no `schoolId` (enrolled before the
+  stamp-on-accept change), so the school console counts 1 student; they
+  self-heal on their next sign-in.
+- Copy nits: every teacher tab repeats the Overview subtitle; My Class shows
+  "You're not in a class yet … enter it here" above the "Request sent" card.
+
+## 2026-11-30 (Monday) — Student × Teacher journey map
+
+**New doc: `docs/JOURNEY.md`.** The owner asked for a student × teacher
+journey "with graphs" to decide direction. Seven Mermaid diagrams (whole loop,
+student stages, student journey feel, teacher stages, the handshake sequence,
+impact-vs-effort quadrant, a December gantt) plus status tables per stage and
+per handshake. Verified against the code, not the older docs.
+
+**Finding worth acting on:** the DepEd weighted gradebook
+(`users.weightedScores`, `lib/grading.ts`) is never read by any student page —
+My Progress and My Profile show only the legacy 5-topic `grades`/`mastery`.
+Recorded as the one ❌ on a live handshake. Other friction: silent join /
+lesson / notice handshakes (no badges), Arcade benched, 2 of 12 AR targets.
+
+**Recommendation in the doc:** direction A (close the classroom loop — weighted
+report card on My Progress, new-content badges on My Class, pending nudges)
+before B (unbench Arcade, Battles v3) or C (live quiz, invites). Nothing in
+the app changed in this entry; code work waits on the owner's pick.
+
+## 2026-11-29 (Sunday) — Nov-17 touch-base items closed: trust strip, one forging legend, labels
+
+Cross-checked the 2026-11-17 touch-base notes (Fathom summary) against what the
+2026-11-28 reviewer round already shipped, and closed the gaps.
+
+**Already done by the 11-28 round:** About condensed; "How to Support" section
+gone (removed with the landing rewrite); How It Works is the one home of the
+labelled demos; CMS exists (`/admin?tab=content`).
+
+**Landing — "move IUPAC / sources from About to the landing"**
+- New **trust strip** (`TrustStrip` in `src/routes/index.tsx`, id `#sources`)
+  directly under Chapter I: eyebrow + title + one tile per source. Defaults:
+  IUPAC · UN GHS · DepEd K to 12 · OECD PISA 2022. Editable in Admin →
+  Content → Landing → "Where the chemistry comes from" (`LandingContent.
+  trustEyebrow / trustTitle / trust[]`, store D17). Renders nothing when the
+  list is empty.
+- The meeting notes also name "UMHS" as a source; that acronym is not in the
+  codebase or the docs, so it was NOT added — the owner can add it from the
+  CMS once it is confirmed what it stands for.
+
+**Forging — "inconsistent visuals and no legend across About / How It Works /
+For Schools"**
+- New `src/components/ForgeLegend.tsx`: the one legend (base cards → forged
+  compound in gold with a bond pill, or the amber dashed "The Alchemist
+  counsels") plus the exported styles `FORGED_STYLE`, `COUNSEL_STYLE`,
+  `BOND_PILL_STYLE`, `baseTileStyle()` and `COUNSEL_LABEL`.
+- Placed on `/` (inside the forge's "What you're looking at" panel), `/learn`
+  (under the MiniForge, compact), `/schools` (own panel above the "Want to try
+  it?" pointer) and `/about` (compact, under "What it is").
+- The landing `ForgeRite` and `MiniForge` now draw their result states from
+  those shared styles, so the legend matches what the live forges show.
+
+**Labels — "add labels to all UI elements"**
+- `MiniForge`: "First card" / "Second card" / "Result" captions, a "The 12
+  base-element cards — tap two" label over the deck, counsel label on refused
+  mixes, `aria-pressed`/`title` on the deck buttons.
+
+**Physical card count — NOT changed.** The 11-17 notes say 20 cards (H–Ca);
+the later 11-28 reviewer note says "12 physical cards — update", and
+`BASE_CARDS` is 12. The site says 12 everywhere. Flagged to the owner.
+
+Verification: `npx tsc --noEmit` clean, `npm run build` exit 0.
+
+**Home grid → chapter pillars (owner, same day)**
+- `/app` no longer lists every module under chapter rules. Each chapter is one
+  tall pillar (`renderPillar` in `src/routes/app.tsx`, `CHAPTER_META` for the
+  chapter icon + one-line promise). Hover (mouse) or tap (touch) opens the
+  pillar in place and shows the module cards inside (`renderModule`: compact
+  emblem + name + summary rows; recommended dot, "soon"/"ai" status and
+  "On mobile" kept). Click pins, Escape unpins, keyboard focus opens; one
+  pillar open at a time. The Arcade is a pillar at the end when unbenched.
+  `DESIGN_DIRECTION.md` precedent updated.
+
+**My Progress → a ledger (owner: "hate this" at the bare empty state)**
+- The section no longer shows a section rule over one grey sentence. It is a
+  `glass` table (R1): one row per graded topic (`GRADE_TOPICS`), with the
+  apprentice's OWN evidence in a "Your study" column (Study path stage via
+  `pathProgress` + best %, trial stars via `trials`) beside the "Teacher's
+  mark" column (score/outOf + mastery, or "Not yet posted"). Topic names link
+  to The Study / 3D Quiz; "Not started" cells link too. Footer says which
+  column is whose; a "Begin in The Study" link shows when nothing is studied.
+  Practice is displayed beside the mark, never turned into one.
+  `PROGRESS_ROWS` maps topic → curriculum id → trial id in `src/routes/app.tsx`.
+
+**My Profile page (owner: "a dedicated profile page so I can see myself, can
+also upload images")**
+- New route `/profile` (`src/routes/profile.tsx`, student-gated, StudentShell):
+  picture card (upload / change / remove), name card (first · middle · last,
+  edited in place; `displayName` recomposed), account card (email, role,
+  school name via `getSchool`, class or pending class or "Join a class", member
+  since + last sign-in from Auth metadata), craft + tallies card (rank, next
+  rank, streak/best, aurum, cards, compounds + forged, trial stars, duel
+  record, badges — labelled "not grades"), session row with Sign out.
+- Picture storage: no Firebase Storage bucket exists (and new ones need Blaze),
+  so `src/lib/avatar.ts` centre-crops to a square, draws at 256 px and
+  re-encodes JPEG at falling quality until ≤48 KB, then `setProfilePhoto`
+  writes the data URL to `users/{uid}.photoURL` (the owner clause of the users
+  rule already allows it — no rules change). `AccountMenu`, rosters and duels
+  that read `photoURL` show it unchanged. Swap the helper for an upload when
+  Storage arrives.
+- `updateNameParts` / `setProfilePhoto` added to `src/lib/profile.ts`.
+  `AccountMenu` gains **My Profile**; `StudentShell` NAV lists it under The
+  Bench (non-primary) so the rail, pager and active state know the page.
+- `npx tsc --noEmit` clean, `npm run build` exit 0.
+
+## 2026-11-30 (Monday, evening) — One public-page system · nav pill left · hub pillars three-up
+
+**Public nav (`FloatingNav`)** — owner: "FAR LEFT SIDE", "no margins, I need
+margins", "logo far left instead of it being in the middle".
+- The pill is pinned to the LEFT edge (was centred) with a side margin that
+  grows with the viewport (`px-3` / `md:px-8` / `xl:px-12`); the theme + auth
+  controls on the right use the same inset so both sides breathe equally.
+- The logo orb is the FIRST item in the pill; the six links follow in reading
+  order (the two three-link "wings" around a centred orb are gone). Mobile:
+  orb → menu button → theme/auth; the menu sheet aligns left under the pill.
+
+**Public-page kit (`src/components/PublicPage.tsx`)** — owner: "landing page
+and about page and every other page … should at least be consistent in layout
+and page styling" (Elements excluded by instruction).
+- The audit found six different shells: three backdrops (parchment/night-ink
+  on `/`, the crystal-valley painting on /about, `bg-arcane` + stars on the
+  other four), six hero recipes, four eyebrow/title scales, section gaps from
+  56 to 160 px, four card treatments, three footer strings, the workbench band
+  missing on `/`, and `useReveal` copy-pasted into three routes.
+- New kit: `PublicShell` (bg-arcane + stars · FloatingNav · workbench band ·
+  ONE footer line), `PageHero` (eyebrow · display title · lede · ✦-contents ·
+  actions · optional `art` / `emblem` slots), `Section` (`py-12 md:py-16`
+  rhythm, `spacing="tight"` for a run of panels, `WIDTH` containers),
+  `SectionHead` (the one `EYEBROW` + `TITLE` scale, optional `mg-num` numeral
+  and emblem), `ClosingPlate` (the ink-panel CTA every page ends on),
+  `Reveal`/`useReveal`, `InkDivider`, `Seal`, `PLATE`.
+- `/`, /about, /learn, /grimoire, /lexicon and /schools are rebuilt on it.
+  Page-specific art lives in the hero only (the landing ceremony, the About
+  hall); About's full-page backdrop and the landing's parchment backdrop are
+  retired (their CSS stays). Panels are `ink-panel` everywhere —
+  `parchment-border` survives only on The Cards' depictions of the printed
+  cards. The Cards' tier "badge" pills became plain labels (§11 rule).
+- `npx tsc --noEmit` clean, `npm run build` exit 0; all six pages
+  screenshot-verified at 1400 px in dark mode.
+
+**Student hub (`/app`)** — owner: "3 big cards in 1 row", "remove the my
+progress", "if this is an account with a class code, at the top, must see the
+amount of assignments assigned in the dashboard".
+- Chapter pillars render three per row (1 / 2 / 3 columns by breakpoint) with
+  a larger emblem (`h-24`), `text-lg` title and `text-sm` blurb.
+- The My Progress ledger is removed (`PROGRESS_ROWS`, `STAGE_META`,
+  `MASTERY_META` gone); earned badges moved into the header stats so nothing
+  earned disappears from the page.
+- Enrolled students get an **Assignments** card in the top band (continue
+  card · assignments · class card): the total assigned (quizzes + missions via
+  `useClassAssignments`) and a live "N still to do" (a quiz with no
+  `assignmentResults` entry, a mission with an unpractised target). It links
+  to /assignments. Students without a class see no card.
+
+**Audit pass (owner: "impeccable audit pls")** — a fresh reviewer agent read
+every changed file against CLAUDE.md / REQUIREMENTS.md / DESIGN_DIRECTION.md;
+29 findings, 26 fixed, 3 left by design.
+- Fixed: hero titles wrap long words on phones (`[overflow-wrap:anywhere]`);
+  `InkDivider` no longer clips its label on phones; Lexicon tab pill fits a
+  360 px phone (counts hidden below `sm`), active tab uses
+  `--primary-foreground`, tab + A–Z buttons carry `aria-pressed`; Lexicon
+  ends on a `ClosingPlate`; icon-only nav links get `aria-label`; the open
+  mobile menu backdrop no longer covers the pill (`relative z-20`); About hero
+  art fades out with a mask (no seam against the tinted page) and has a veil
+  floor under the contents line; The Cards' symbol ink is mixed toward the
+  page ink for light mode, tier copy no longer calls uranium/thorium
+  "synthetics" or forging "elements"; small Cinzel on non-heading divs → serif
+  semibold; kit ≤12 px text raised to `text-parchment/80` for light-mode
+  contrast; landing sections use `Section` + the `EYEBROW`/`TITLE` constants
+  and the forge plate lost its rounded corners; `missionDone()` in
+  `lib/teacher.ts` is the ONE completion rule for the hub badge and the
+  Assignments page (catalog practiceKey wins, empty mission never done); hub
+  pillars are two-up on phones again (11-29 rule) and three-up from `lg`;
+  `/profile` "See My Progress" → "Back to the hub"; dead `.about-page-backdrop`
+  CSS and the two retired backdrop prefetches removed; `@media (scripting:
+  none)` reveals every `[data-reveal]`; `PublicShell` wraps the page in
+  `<main>`; reduced-motion skips the reveal. All changed files run through
+  Prettier (they had drifted from the repo's formatting).
+- Left by design: the For Schools console mock keeps its tab pills (they
+  depict the real console's tabs, not decorative labels); the gold Shopee
+  button keeps its fixed ink colour (fixed gold surface, same rule as the
+  scripture scroll); the nav's `to={href as any}` is pre-existing.
+
+## 2026-12-01 (Tuesday) — The deck is 20 cards: hydrogen to calcium
+
+Owner pasted the 2026-11-28 reviewer notes again and asked (a) which items
+were done and (b) to move the system from 12 to **20 base cards** ("its now
+20 base cards. Not 12 anymore"). The Nov-17 touch-base had already named the
+set as H–Ca, and `public/crystals/` was already cut in atomic order, so the
+deck is elements **1–20 in atomic order**: H, He, Li, Be, B, C, N, O, F, Ne,
+Na, Mg, Al, Si, P, S, Cl, Ar, K, Ca. **Iron (26) is retired** — it was in the
+old 12 but is not among the first twenty.
+
+**Engine — `src/lib/cards.ts`**
+- `BASE_CARDS` is the 20, in atomic order, with electron configurations from
+  `periodic-table-data.ts`. The nine new cards: He/Ne/Ar (`val: 0`, Noble
+  Gas), Li, Be, B (Metalloid, anion root "Bor"), F ("Fluor"), Si ("Silic"),
+  P ("Phosph", en 2.19 so PH₃ is written phosphorus-first).
+- **Noble gases refuse honestly**: a `nobleRefusal()` guard runs first in
+  both `combineCards()` and `combine()` ("Helium is a noble gas — its outer
+  shell is already full, so it refuses to bond with anything"), including the
+  polyatomic-ion path, which would otherwise divide by zero. The For Schools
+  copy had promised this ("noble gases politely refuse") for weeks.
+- `RETIRED_CARDS` (Iron only) exists so `mix:FeO` / `mix:FeS` / `mix:FeCl2`
+  ids already in student profiles still resolve: `forged.ts` pre-registers
+  pairs over `BASE ∪ RETIRED`. Nothing in the UI offers a retired card.
+- 18 new documented compounds for the new cards (HF, NaF, CaF₂, MgF₂, OF₂,
+  CF₄, LiH, Li₂O, LiCl, BeO, B₂O₃, BN, SiO₂, SiC, SiCl₄, PH₃, PCl₃, Ca₃P₂),
+  each keyed by the exact formula the valence rules produce (verified by
+  script). Of the 190 pairs: 115 forge, 21 are refused by the rules, 54 are
+  noble-gas refusals; 28 forged compounds are documented.
+
+**Duel engine — `src/lib/duel.ts`** (the physical deck IS the duel deck)
+- Stats for the nine new cards by the same rule (HP = 6 + 2·shells +
+  valence; ATK = |oxidation state| × 2). Noble gases have no oxidation
+  state, so their ATK floors at **1** — walls, not strikers (Ar 20 HP / 1 ATK).
+- Seven new abilities, each on a real property: **Inert** (He/Ne/Ar: cannot
+  be burned or dazzled, 1 less from abilities), **Recharge** (Li: +1 HP each
+  own turn), **Spring Steel** (Be: strikers take 1 recoil), **Control Rod**
+  (B: 2 damage + eats one of the target's ability uses), **Electron Ripper**
+  (F: 4 piercing damage — ignores Oxide Skin, Triple-Bond Shield and Inert),
+  **Semiconductor** (Si: +2 ATK on even rounds), **Self-Ignite** (P: 3 +
+  burn, 1 to itself). Iron's *Rusts* and its end-of-turn tick are gone.
+- The hard AI's damage estimator knows the new actives. Smoke test: 400
+  seeded matches (hard vs easy/medium/hard) plus forced drafts of the new
+  cards all finish, no HP leaves `[0, maxHp]`, every AI move is legal.
+
+**Pages** — every "12" is now "20 (hydrogen to calcium)": landing (what-it-is
+copy, stats, journey step, forge demo labels, the "deck of 20" peek), How It
+Works (band caption), The Cards (`SAMPLE_CARDS` is now *derived from
+`BASE_CARDS`* — one source of truth; grid `2 / 4 / 5` so twenty fill the
+rows), For Schools (pillar, physical-set head, credibility stat), the plan
+tiers, the forge legend, MiniForge, both duel draft screens. The two "try Na +
+Fe" hints now say "He + O" so the refusal demo shows a noble gas.
+
+**Owner-side**
+- If `content/landing` or `content/plans` was ever **saved** from Admin →
+  Content, the saved copy still says 12 — the CMS merge keeps saved fields
+  over the new defaults. Reset those two docs (or edit the numbers) once.
+- 18 of the 20 AR trigger images are not compiled yet (`targets.mind` has
+  Alchemix, He, H). `AR_ELEMENTS` + `public/3d-models/` need the rest.
+- The reviewer's remaining non-system items are unchanged: physical card
+  presentation (logo, palette, one 3D element per card) and the CBA figures.
+
+Verified: `npx tsc --noEmit` 0, eslint clean on the touched files, Prettier
+applied, `npm run build` 0; The Cards at 1400 px (dark) and 390 px (light)
+and the landing forge at 1400 px screenshotted — four tidy rows of five, two
+rows of ten hexes.
+
+### Addendum — the seeder (`scripts/seed.ts`)
+
+Owner: "I need a lot of data to work with … Students, Teachers, Assignments
+and stuff." New **`npm run seed`** (`npx tsx scripts/seed.ts`), on the Firebase
+**Admin SDK** (`firebase-admin` + `tsx` added as dev dependencies) because
+only the Admin SDK can create hundreds of Auth accounts without the sign-up
+quota and write past the rules. It needs a service-account key at
+`scripts/serviceAccount.json` (git-ignored; `--key <path>` or
+`GOOGLE_APPLICATION_CREDENTIALS` also work).
+
+- `--scale small | medium | large` (default medium — owner: "5 schools and 20
+  students each, 3000 is too much": 5 schools, 21 teachers, 34 classes of ~20,
+  ~670 students, 692 Auth accounts), plus `--schools / --teachers / --classes
+  / --students N` to resize; `--dry-run` prints the plan and writes only the
+  two docs; **`--wipe`** removes everything again. Each run writes
+  `docs/SEED_CREDENTIALS.md` (the one password, every school and join code)
+  and `docs/SEED_DATA.md` (every student).
+- Deterministic (seeded PRNG): the same people, codes and ids every run, so
+  re-running updates in place. Every uid starts with `seed-`, every email ends
+  in `@alchemix-seed.test`, every doc carries `seed: true` (duels are found by
+  id, since the app's DuelDoc already uses `seed` for the engine seed).
+  Password for every seeded account: `Seed12345!`.
+- Writes the whole model: schools + `schoolCodes` + both invite collections;
+  school admins; teachers (approved, pending-with-verification, one rejected);
+  classes with quizzes (built from the curriculum's concept questions),
+  missions, lessons, notices, a DepEd grading config, `roster` and `requests`
+  subcollections; students with five archetypes (star / steady / struggling /
+  dormant / new) and a full profile — practice counters with `lastActiveAt`,
+  grimoire + compounds from the real `combine()` engine, forged ids,
+  trials, starters streak + history, path progress + SM-2 reviews, aurum,
+  shop items, duel records, assignment results, teacher grades + mastery,
+  weighted scores, craft ladder, scavenger `evidence`; class duels simulated
+  with the real duel engine; an audit trail. Unattached students and pending
+  join requests are included; a few classes have expired or regenerated codes
+  and one per school is archived.
+- The existing test accounts (`superadmin@` / `schooladmin@` /
+  `teacher@gmail.com`, school `lsb-test`) are not touched.
+
+### Addendum — For Schools deck calculator
+
+Owner: "in the for school tab, I want a deck calculator like, how many decks
+they take × the classroom … so they know how much they will pay". New
+`src/components/DeckCalculator.tsx`, an ink-panel under the plan tiers on
+`/schools`: steppers for **sections**, **students per section** and **decks
+per section** (suggested = ceil(students ÷ students-per-deck)), a Classroom /
+School plan toggle, and an order panel — decks, cards (× 20), deck cost,
+platform cost, estimated total and per-section figure. Prices come from the
+CMS only: `content/plans.calculator` (`deckPrice`, `classroomPrice`,
+`schoolPrice` in ₱ or `null`, `studentsPerDeck`, `note`), edited in Admin →
+Content → Plans → **Deck calculator**. While a price is `null` the panel shows
+"₱ —" / "Quote" and the counts; **Request this quote** is the plans
+`contactHref` with the sections × decks summary (and the estimate, when
+priced) prefilled into the email. No icon library on the marketing page — the
+steppers are plain glyphs; the active toggle reuses the Lexicon tab style so
+both themes hold. Verified at 1400 px dark (unpriced + priced) and 390 px
+light; `npx tsc --noEmit` 0, `npm run build` 0.
+
+### Addendum — Lexicon sources are links
+
+Owner: "in lexicon the sources should have hyperlinks". New
+`src/lib/lexicon-sources.ts` (`sourceSegments`) splits a source line into
+plain and linked segments: raw URLs link to themselves, `Encyclopædia
+Britannica — "Atom"` links to that article's search on britannica.com, and the
+two standard textbooks link to their WorldCat records (checkable in any
+library). The Lexicon article page renders the segments as anchors
+(`target=_blank`, gold underline); admin-added terms get the same treatment,
+so a pasted URL in the CMS source field becomes a link. All 29 built-in
+entries now carry at least one link (checked by script).
+

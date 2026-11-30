@@ -191,3 +191,29 @@ and Firestore rules don't let a school admin read class rosters (only the class
 teacher can). So per-class student counts live in each teacher's console, and
 Classes oversight shows class-doc fields only. Lifting that would need a rules
 change (school-admin roster read) + a redeploy.
+
+### 2026-11-28 — School code first, then class code (reviewer round)
+
+The reviewer found the two six-character codes indistinguishable and the
+student not connected to their school in the admin console. Changes:
+
+- **Three-step School Door** (`/school-signup`): school code → class code →
+  account. Step 2 rejects a class whose `schoolId` differs from step 1's school
+  (legacy classes without `schoolId` pass). The page states the security story:
+  a leaked class code alone admits no one — school must match, codes expire and
+  regenerate, the teacher approves every request.
+- **`schoolCodes/{CODE}`** — a public, get-only mirror of each school's code
+  (`schoolId`, `name`, `logoUrl`, `brandColor`), because `schools` is
+  signed-in-only and the door runs before the account exists. Written on
+  create/regenerate/branding save; `ensureSchoolCodeLookup` self-heals older
+  schools when the school admin or super admin opens their console. Listing is
+  closed, so codes cannot be enumerated.
+- **`schoolId` is stamped at request AND at accept** (`requestToJoinClass` by
+  the student, `acceptJoinRequest` by the teacher — rule widened to allow the
+  teacher to write `schoolId`). The sign-in self-heal in `ensureUserProfile`
+  stays as a backstop. Students appear in the school console at once.
+- Teacher Classes tab shows both codes and copies a two-code sign-up link
+  (`?school=…&code=…`). Every account-creation form (school + admin, add admin,
+  add teacher) asks for the password twice.
+- Deploy `firestore.rules` (`content/*`, `schoolCodes/*`, the teacher
+  `schoolId` key) before demoing.

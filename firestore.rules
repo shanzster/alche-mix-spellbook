@@ -61,7 +61,9 @@ service cloud.firestore {
                     || (isSchoolAdmin() && resource.data.schoolId == me().schoolId
                         && changedKeys().hasOnly(['status']))
                     || (request.auth.uid == userId && !changedKeys().hasAny(['grades', 'mastery', 'weightedScores', 'role', 'status']))
-                    || (isApprovedTeacher() && changedKeys().hasOnly(['grades', 'mastery', 'weightedScores', 'classId', 'className', 'pendingClassId', 'pendingClassName']));
+                    // (schoolId: stamped on accept so the school admin sees the
+                    // student at once, not on the student's next sign-in.)
+                    || (isApprovedTeacher() && changedKeys().hasOnly(['grades', 'mastery', 'weightedScores', 'classId', 'className', 'schoolId', 'pendingClassId', 'pendingClassName']));
 
       // Super admin may delete a user's profile doc (user management).
       allow delete: if isAdmin();
@@ -149,6 +151,27 @@ service cloud.firestore {
     match /config/{docId} {
       allow read: if true;
       allow write: if true;
+    }
+
+    // ── Site content (the CMS: landing/about copy, plan tiers, lexicon edits) ──
+    // Public read — the marketing pages are signed-out. Super admin writes.
+    match /content/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── School-code lookup (doc id = the 6-char SCHOOL code) ──
+    // `get` is public so the School Door can confirm a school code BEFORE the
+    // student's account exists (the code is the secret; the doc exposes only
+    // the school's id, name and logo). Listing stays closed — no enumeration.
+    // Written by the super admin, or a school admin for their own school.
+    match /schoolCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        || (isSchoolAdmin() && request.resource.data.schoolId == me().schoolId);
+      allow delete: if isAdmin()
+        || (isSchoolAdmin() && resource.data.schoolId == me().schoolId);
     }
 
     // ── Schools (multi-tenant) ──

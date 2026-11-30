@@ -4,7 +4,7 @@
 > It defines what AlcheMix IS, what is shipped, what is planned, and what is
 > deliberately OUT of scope. Deeper background: `FEATURE_BRAINSTORM.md`
 > (gap analysis vs 25 chem-ed platforms) and `docs/brainstorm/` (research pack).
-> Last updated: 2026-11-11.
+> Last updated: 2026-11-28.
 
 ## What AlcheMix is
 
@@ -100,12 +100,20 @@ Gemini (`GEMINI_API_KEY`, server-only via `createServerFn`) · Nitro/Cloudflare.
 | /duels | Class Duels | Async PvP vs classmates over the duel engine (duels/{id} Firestore docs) |
 | /leaderboard | Hall of Records | Class leaderboards (stars/duels/compounds/streaks) via roster denormalization |
 | /shop | The Emporium | Aurum sink: frames, titles, charms with equip slots |
-| /assignments | Assignments | Teacher-authored quizzes + missions, student-side |
+| /class | My Class | The SCHOOL side of the book (2026-11-28): the teacher's posted **lessons**, the noticeboard, a doorway to Assignments, missions at a glance. `HubTabs` separates **My Class** from **AlcheMix** at the top of both /app and /class |
+| /profile | My Profile | The apprentice's own page (2026-11-29): picture upload (inline JPEG via `lib/avatar.ts`), name-part edits, account facts (school, class, member since), craft rank and tallies, sign out. Reached from the account menu and the rail |
+| /assignments | Assignments | Teacher-authored quizzes + missions, student-side (notices moved to /class) |
 | /scanner | AR Scanner (mobile) | MindAR; Alche-mix ceremony runs the REAL combiner; noble gases refuse; forged compounds render as SVG data-cards |
 | /scavenger | AI Scavenger Hunt | COCO-SSD + Gemini deep scan; teacher evidence inbox |
 | /elements | Element Explorer (public) | ~44 curated elements + lore (etymology/history/alchemy symbols for all 118 in `src/lib/element-lore.ts`) |
 
-**Cross-cutting:** Ask the Alchemist mentor chat on every student page ·
+**Cross-cutting:** `AccountMenu` (avatar → name/email/role, My Class, **Sign
+out**) top-right on desktop and in the mobile top bar · **idle sign-out** after
+45 minutes (`src/lib/session.ts`; `/login` explains why) · the three-step
+**School Door** (`/school-signup`: school code → class code → account; public
+`schoolCodes/{CODE}` lookup; `?school=&code=` share link) · one **forging
+legend** (`ForgeLegend`, 2026-11-29) and shared forge-result styles on every
+marketing page; the landing's **trust strip** (IUPAC · GHS · DepEd · PISA, CMS-editable) · Ask the Alchemist mentor chat on every student page ·
 persistent Trials (`profile.trials`, stars) · aurum currency with The Emporium
 as its sink · starter streaks · daily drop vessels on module pages (the Alembic
 on /molecules, the Phial on /atomic-builder — 1 drop/day, 300 cap, same
@@ -123,18 +131,26 @@ legacy 5-topic gradebook remains) · **Performance tab** (class matrix,
 drill-downs, struggling-concepts radar) · **Daily Starters** streak oversight
 · **Collections** (Grimoire/Codex oversight) · scavenger evidence review ·
 **Quiz Builder** (with curriculum seeding + live class results) · **Mission
-Configurator** · **Bulletin** (notices the class sees on their Assignments
-page) — every teacher module mirrors a student surface and reads the same
-live data; all authored content stored on the class doc. Catalogue:
-`docs/teacher-modules.md`.
+Configurator** · **Lessons** (the teacher's own teaching material — title,
+text, outside links, AlcheMix modules to practise with; shown on the student's
+My Class page) · **Bulletin** (notices the class sees on My Class) · the
+Classes tab shows BOTH codes a new student needs (school + class) and copies a
+two-code sign-up link — every teacher module mirrors a student surface and
+reads the same live data; all authored content stored on the class doc.
+Catalogue: `docs/teacher-modules.md`.
+Student × teacher journey map (stages, handshakes, directions): `docs/JOURNEY.md`.
 **School admin** (`/school`, multi-tenant — see `docs/SCHOOL_MULTITENANCY.md`):
 school-scoped console — Overview · Teachers (provision full teacher accounts,
 auto-approved with an auto-created class; approve/revoke) · Classes ·
 Students (school-wide) · Analytics (school-wide AI insights, keyless
 fallback) · School branding. Rules-gated on matching `schoolId`.
 **Admin (super admin):** schools CRUD (create a school + its admin account in
-one step); teacher ID + face-match verification; full CRUD over
-users, classes and schools; an append-only audit log; and a **Data & Backups**
+one step; confirm-password on every account form); teacher ID + face-match
+verification; full CRUD over users, classes and schools; a **Content** CMS
+(`/admin?tab=content`, `src/lib/content.ts`: landing copy, About sections,
+For-Schools plan tiers, Lexicon terms/words — public pages render
+`content/{key}` with the shipped copy as defaults); an append-only audit log;
+and a **Data & Backups**
 console — export (Timestamp-safe JSON), a **Version Machine** of restorable
 snapshots (`backups/{id}`), and import/rollback with a type-to-confirm guard.
 Restore writes back where the rules allow (schools fully; users/classes/

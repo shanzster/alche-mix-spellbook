@@ -3,19 +3,21 @@
 // future online-duel layer can drive it from serialized state.
 //
 // Every battle stat is DERIVED FROM REAL CHEMISTRY (see DUEL_STATS below):
-//   HP    — 6 + 2×(occupied electron shells) + (valence electrons), hand-tuned
-//           into an ~9–20 spread. More electrons around a bigger core = more
-//           "substance" to wear down. (Fe is tuned up: iron is the structural
-//           metal — but see its Rusts drawback.)
+//   HP    — 6 + 2×(occupied electron shells) + (valence electrons): a 9–20
+//           spread across the 20 cards (H–Ca). More electrons around a bigger
+//           core = more "substance" to wear down.
 //   ATK   — |common oxidation state| × 2. The charge an atom takes in its
 //           everyday compounds is its real chemical "combining violence":
-//           H +1, C ±4, N −3, O −2, S −2, Cl −1, Na +1, Mg +2, Al +3,
-//           K +1, Ca +2, Fe +3 (iron(III), as in rust Fe₂O₃).
-//   SPEED — state of matter at room temperature. Gases (H₂, N₂, O₂, Cl₂) act
-//           first; solids act last; ties broken by atomic number, lighter
-//           first. (No liquids among these 12 — bromine and mercury are the
-//           only liquid elements at room temperature.)
-//   ABILITY — one per element, each justified by a real property.
+//           H +1, Li +1, Be +2, B +3, C ±4, N −3, O −2, F −1, Na +1, Mg +2,
+//           Al +3, Si ±4, P −3, S −2, Cl −1, K +1, Ca +2. The noble gases
+//           (He, Ne, Ar) have NO common oxidation state, so their ATK floors
+//           at 1 — they win by outlasting, never by striking.
+//   SPEED — state of matter at room temperature. Gases (H₂, He, N₂, O₂, F₂,
+//           Ne, Cl₂, Ar) act first; solids act last; ties broken by atomic
+//           number, lighter first. (No liquids among these 20 — bromine and
+//           mercury are the only liquid elements at room temperature.)
+//   ABILITY — one per element, each justified by a real property. The three
+//           noble gases share one ("Inert") because they share the property.
 //
 // The Forge move is the chemistry lesson AS the power move: two held element
 // cards whose real `combine()` result is a documented compound can be fused
@@ -55,7 +57,13 @@ export type AbilityId =
   | "blindingFlare" // Mg (active)
   | "waterWrath" // K  (passive)
   | "boneWard" // Ca (active)
-  | "rusts"; // Fe (passive)
+  | "inert" // He, Ne, Ar (passive)
+  | "battery" // Li (passive)
+  | "springSteel" // Be (passive)
+  | "controlRod" // B  (active)
+  | "electronRipper" // F  (active)
+  | "semiconductor" // Si (passive)
+  | "ignite"; // P  (active)
 
 export interface AbilityInfo {
   id: AbilityId;
@@ -83,21 +91,24 @@ export const ABILITIES: Record<AbilityId, AbilityInfo> = {
     name: "Versatile Bonds",
     kind: "passive",
     effect: "+1 ATK for every other allied card still standing.",
-    chemistry: "Carbon's four valence electrons form four bonds — the backbone of every chain of life.",
+    chemistry:
+      "Carbon's four valence electrons form four bonds — the backbone of every chain of life.",
   },
   tripleBond: {
     id: "tripleBond",
     name: "Triple-Bond Shield",
     kind: "active",
     effect: `Halve the next hit this card takes. ${ABILITY_USES} uses.`,
-    chemistry: "The N≡N triple bond is among the strongest in chemistry — nitrogen gas is nearly inert.",
+    chemistry:
+      "The N≡N triple bond is among the strongest in chemistry — nitrogen gas is nearly inert.",
   },
   oxidise: {
     id: "oxidise",
     name: "Oxidise",
     kind: "active",
     effect: `Deal 2 now and set a 1-damage-per-turn burn. ${ABILITY_USES} uses.`,
-    chemistry: "Oxygen strips electrons from almost everything — rust and fire are the same slow burn.",
+    chemistry:
+      "Oxygen strips electrons from almost everything — rust and fire are the same slow burn.",
   },
   acidRain: {
     id: "acidRain",
@@ -139,7 +150,8 @@ export const ABILITIES: Record<AbilityId, AbilityInfo> = {
     name: "Wrathful With Water",
     kind: "passive",
     effect: "Attacks deal DOUBLE damage to H and O, but cost 3 recoil.",
-    chemistry: "Potassium reacts with water even more violently than sodium — it ignites with a lilac flame.",
+    chemistry:
+      "Potassium reacts with water even more violently than sodium — it ignites with a lilac flame.",
   },
   boneWard: {
     id: "boneWard",
@@ -148,12 +160,58 @@ export const ABILITIES: Record<AbilityId, AbilityInfo> = {
     effect: `Restore 3 HP (up to full). ${ABILITY_USES} uses.`,
     chemistry: "Bones, shells and limestone are calcium compounds — the body's structural mineral.",
   },
-  rusts: {
-    id: "rusts",
-    name: "Rusts",
+  inert: {
+    id: "inert",
+    name: "Inert",
     kind: "passive",
-    effect: "Highest HP in the deck, but loses 1 HP after each of its turns while an enemy Oxygen lives.",
-    chemistry: "Iron is strong yet slowly corrodes in air: 4Fe + 3O₂ → 2Fe₂O₃ (rust).",
+    effect: "Cannot be burned or dazzled, and takes 1 less from every ability. ATK is only 1.",
+    chemistry:
+      "A full outer shell: helium, neon and argon form no compounds at all — nothing clings to them.",
+  },
+  battery: {
+    id: "battery",
+    name: "Recharge",
+    kind: "passive",
+    effect: "Recovers 1 HP at the end of each of its own turns.",
+    chemistry:
+      "Lithium-ion batteries store charge and give it back — the lightest metal powers every phone.",
+  },
+  springSteel: {
+    id: "springSteel",
+    name: "Spring Steel",
+    kind: "passive",
+    effect: "Any card that strikes it takes 1 recoil.",
+    chemistry:
+      "Beryllium is stiff and light — precision springs, gyroscopes and X-ray windows are made of it.",
+  },
+  controlRod: {
+    id: "controlRod",
+    name: "Control Rod",
+    kind: "active",
+    effect: `Deal 2 and soak up 1 of the target's remaining ability uses. ${ABILITY_USES} uses.`,
+    chemistry:
+      "Boron absorbs neutrons — the control rods that tame a nuclear reactor are made of it.",
+  },
+  electronRipper: {
+    id: "electronRipper",
+    name: "Electron Ripper",
+    kind: "active",
+    effect: `Deal 4 that no skin or shield can reduce. ${ABILITY_USES} uses.`,
+    chemistry: "Fluorine is the most electronegative element of all — it even attacks glass.",
+  },
+  semiconductor: {
+    id: "semiconductor",
+    name: "Semiconductor",
+    kind: "passive",
+    effect: "Conducts on even rounds: attacks deal +2. Insulates on odd rounds: nothing extra.",
+    chemistry: "Silicon conducts only when told to — the on/off switch inside every computer chip.",
+  },
+  ignite: {
+    id: "ignite",
+    name: "Self-Ignite",
+    kind: "active",
+    effect: `Deal 3 and set a 1-damage-per-turn burn, but take 1 yourself. ${ABILITY_USES} uses.`,
+    chemistry: "White phosphorus catches fire by itself in air — it burns the hand that holds it.",
   },
 };
 
@@ -170,25 +228,33 @@ export interface DuelStat {
 
 /**
  * Rule of derivation (hand-tuned afterwards for balance):
- *   HP  = 6 + 2×shells + valence electrons  (H 1sh/1v → 9 … Cl 3sh/7v → 19;
- *         Fe tuned to 20 — structural metal, offset by its Rusts drawback).
- *   ATK = |common oxidation state| × 2.
- *   speedTier from room-temperature state: H₂, N₂, O₂, Cl₂ are gases (2);
- *   the rest are solids (1). Ties break by atomic number, lighter first.
+ *   HP  = 6 + 2×shells + valence electrons  (H 1sh/1v → 9 … Ar 3sh/8v → 20).
+ *   ATK = |common oxidation state| × 2; noble gases (state 0) floor at 1.
+ *   speedTier from room-temperature state: H₂, He, N₂, O₂, F₂, Ne, Cl₂, Ar
+ *   are gases (2); the rest are solids (1). Ties break by atomic number,
+ *   lighter first.
  */
 export const DUEL_STATS: Record<string, DuelStat> = {
   H: { hp: 9, atk: 2, speedTier: 2, ability: "combust", oxState: 1 },
+  He: { hp: 10, atk: 1, speedTier: 2, ability: "inert", oxState: 0 },
+  Li: { hp: 11, atk: 2, speedTier: 1, ability: "battery", oxState: 1 },
+  Be: { hp: 12, atk: 4, speedTier: 1, ability: "springSteel", oxState: 2 },
+  B: { hp: 13, atk: 6, speedTier: 1, ability: "controlRod", oxState: 3 },
   C: { hp: 14, atk: 8, speedTier: 1, ability: "bonds", oxState: 4 },
   N: { hp: 15, atk: 6, speedTier: 2, ability: "tripleBond", oxState: 3 },
   O: { hp: 16, atk: 4, speedTier: 2, ability: "oxidise", oxState: 2 },
-  S: { hp: 18, atk: 4, speedTier: 1, ability: "acidRain", oxState: 2 },
-  Cl: { hp: 19, atk: 2, speedTier: 2, ability: "electronThief", oxState: 1 },
+  F: { hp: 17, atk: 2, speedTier: 2, ability: "electronRipper", oxState: 1 },
+  Ne: { hp: 18, atk: 1, speedTier: 2, ability: "inert", oxState: 0 },
   Na: { hp: 13, atk: 2, speedTier: 1, ability: "waterFury", oxState: 1 },
   Mg: { hp: 14, atk: 4, speedTier: 1, ability: "blindingFlare", oxState: 2 },
   Al: { hp: 15, atk: 6, speedTier: 1, ability: "oxideSkin", oxState: 3 },
+  Si: { hp: 16, atk: 8, speedTier: 1, ability: "semiconductor", oxState: 4 },
+  P: { hp: 17, atk: 6, speedTier: 1, ability: "ignite", oxState: 3 },
+  S: { hp: 18, atk: 4, speedTier: 1, ability: "acidRain", oxState: 2 },
+  Cl: { hp: 19, atk: 2, speedTier: 2, ability: "electronThief", oxState: 1 },
+  Ar: { hp: 20, atk: 1, speedTier: 2, ability: "inert", oxState: 0 },
   K: { hp: 15, atk: 2, speedTier: 1, ability: "waterWrath", oxState: 1 },
   Ca: { hp: 16, atk: 4, speedTier: 1, ability: "boneWard", oxState: 2 },
-  Fe: { hp: 20, atk: 6, speedTier: 1, ability: "rusts", oxState: 3 },
 };
 
 // ── Fighters ────────────────────────────────────────────────────────────────
@@ -317,7 +383,7 @@ function faster(state: DuelState): SideId {
 }
 
 /**
- * Deal a match. The 12 cards are shuffled; the player takes 4 (or the 4
+ * Deal a match. The 20 cards are shuffled; the player takes 4 (or the 4
  * symbols they drafted), the enemy draws 4 from the remainder — one physical
  * card set, no duplicates on the table.
  */
@@ -412,11 +478,7 @@ export function legalMoves(state: DuelState, side: SideId): Move[] {
   const s = state.sides[side];
   const act = s.cards[s.active];
   const moves: Move[] = [{ type: "attack" }];
-  if (
-    act.ability &&
-    ABILITIES[act.ability].kind === "active" &&
-    act.abilityUsesLeft > 0
-  ) {
+  if (act.ability && ABILITIES[act.ability].kind === "active" && act.abilityUsesLeft > 0) {
     moves.push({ type: "ability" });
   }
   s.cards.forEach((c, i) => {
@@ -466,7 +528,29 @@ export function computeHit(
   if (attacker.dazzled) dmg = Math.ceil(dmg / 2);
   if (defender.guard) dmg = Math.ceil(dmg / 2);
   if (defender.ability === "oxideSkin") dmg = Math.max(1, dmg - 1);
+  // Beryllium's Spring Steel: whoever strikes it takes 1 back.
+  if (defender.ability === "springSteel") recoil += 1;
   return { damage: Math.max(1, dmg), recoil, doubled };
+}
+
+/** Silicon's Semiconductor: +2 on even rounds (conducting), +0 on odd (insulating). */
+function semiconductorBonus(attacker: Fighter, round: number): number {
+  return attacker.ability === "semiconductor" && round % 2 === 0 ? 2 : 0;
+}
+
+/**
+ * Damage an ACTIVE ABILITY deals to a defender: an Inert noble gas shrugs off 1
+ * of it (never below 1), and Electron Ripper is the one thing it cannot dull.
+ */
+function abilityDamage(base: number, defender: Fighter, piercing = false): number {
+  if (piercing) return base;
+  if (defender.ability === "inert") return Math.max(1, base - 1);
+  return base;
+}
+
+/** Can a lingering effect (burn, dazzle) take hold on this card? */
+function lingers(defender: Fighter): boolean {
+  return !defender.stable && defender.ability !== "inert";
 }
 
 // ── Applying moves ──────────────────────────────────────────────────────────
@@ -552,18 +636,13 @@ function endOfTurnTicks(st: DuelState, side: SideId): void {
       text: `${sideName(side)} ${act.name} smoulders under oxidation — ${act.burn} damage.`,
     });
   }
-  if (
-    act.hp > 0 &&
-    act.ability === "rusts" &&
-    st.sides[side === 0 ? 1 : 0].cards.some((c) => c.hp > 0 && c.symbol === "O")
-  ) {
-    hurt(st, side, s.active, 1);
+  if (act.hp > 0 && act.ability === "battery" && act.hp < act.maxHp) {
+    act.hp += 1;
     st.log.push({
       kind: "tick",
       side,
-      damage: 1,
       targetId: act.id,
-      text: `${sideName(side)} Iron flakes to rust in Oxygen's presence — 1 damage.`,
+      text: `${sideName(side)} Lithium recharges — 1 HP recovered.`,
     });
   }
 }
@@ -582,7 +661,14 @@ function advanceTurn(st: DuelState): void {
   if (st.round > MAX_ROUNDS) {
     const hp0 = st.sides[0].cards.reduce((n, c) => n + c.hp, 0);
     const hp1 = st.sides[1].cards.reduce((n, c) => n + c.hp, 0);
-    st.winner = hp0 === hp1 ? (aliveCards(st, 0).length >= aliveCards(st, 1).length ? 0 : 1) : hp0 > hp1 ? 0 : 1;
+    st.winner =
+      hp0 === hp1
+        ? aliveCards(st, 0).length >= aliveCards(st, 1).length
+          ? 0
+          : 1
+        : hp0 > hp1
+          ? 0
+          : 1;
     st.log.push({
       kind: "win",
       side: st.winner,
@@ -612,18 +698,30 @@ export function applyMove(state: DuelState, move: Move): DuelState {
 
   switch (move.type) {
     case "attack": {
-      const hit = computeHit(me, mine.cards, enemy, 0);
+      const conducting = semiconductorBonus(me, st.round);
+      const hit = computeHit(me, mine.cards, enemy, conducting);
       hurt(st, foe, theirs.active, hit.damage);
       if (me.dazzled) me.dazzled = false;
       if (enemy.guard) enemy.guard = false;
       let text = hit.doubled
         ? `${me.name} erupts on contact with the water-former! ${hit.damage} damage to ${enemy.name}`
-        : `${me.name} strikes ${enemy.name} for ${hit.damage} damage`;
+        : conducting
+          ? `${me.name} conducts this round — ${hit.damage} damage to ${enemy.name}`
+          : `${me.name} strikes ${enemy.name} for ${hit.damage} damage`;
       if (hit.recoil > 0) {
         hurt(st, side, mine.active, hit.recoil);
-        text += `, ${hit.recoil} recoil`;
+        text +=
+          enemy.ability === "springSteel" && !hit.doubled
+            ? `, ${hit.recoil} recoil off the beryllium spring`
+            : `, ${hit.recoil} recoil`;
       }
-      st.log.push({ kind: "attack", side, damage: hit.damage, targetId: enemy.id, text: `${text}.` });
+      st.log.push({
+        kind: "attack",
+        side,
+        damage: hit.damage,
+        targetId: enemy.id,
+        text: `${text}.`,
+      });
       break;
     }
 
@@ -661,11 +759,13 @@ export function applyMove(state: DuelState, move: Move): DuelState {
           break;
         }
         case "oxidise": {
-          const dmg = Math.max(1, enemy.ability === "oxideSkin" ? 1 : 2);
+          const dmg = abilityDamage(Math.max(1, enemy.ability === "oxideSkin" ? 1 : 2), enemy);
           hurt(st, foe, theirs.active, dmg);
           let text = `${me.name} oxidises ${enemy.name} — ${dmg} damage`;
           if (enemy.stable) {
             text += ", but the stable compound refuses to keep burning.";
+          } else if (enemy.ability === "inert") {
+            text += ", but the noble gas will not burn.";
           } else {
             enemy.burn = 1;
             text += ", and a slow burn takes hold.";
@@ -675,7 +775,7 @@ export function applyMove(state: DuelState, move: Move): DuelState {
         }
         case "acidRain": {
           theirs.cards.forEach((c, i) => {
-            if (c.hp > 0) hurt(st, foe, i, 2);
+            if (c.hp > 0) hurt(st, foe, i, abilityDamage(2, c));
           });
           st.log.push({
             kind: "ability",
@@ -687,7 +787,7 @@ export function applyMove(state: DuelState, move: Move): DuelState {
           break;
         }
         case "electronThief": {
-          const dmg = Math.max(1, enemy.ability === "oxideSkin" ? 2 : 3);
+          const dmg = abilityDamage(Math.max(1, enemy.ability === "oxideSkin" ? 2 : 3), enemy);
           hurt(st, foe, theirs.active, dmg);
           me.hp = Math.min(me.maxHp, me.hp + 2);
           st.log.push({
@@ -700,15 +800,58 @@ export function applyMove(state: DuelState, move: Move): DuelState {
           break;
         }
         case "blindingFlare": {
-          hurt(st, foe, theirs.active, 2);
-          let text = `${me.name} flares blinding white — 2 damage`;
+          const dmg = abilityDamage(2, enemy);
+          hurt(st, foe, theirs.active, dmg);
+          let text = `${me.name} flares blinding white — ${dmg} damage`;
           if (enemy.stable) {
             text += "; the stable compound does not blink.";
+          } else if (enemy.ability === "inert") {
+            text += "; the noble gas does not blink.";
           } else {
             enemy.dazzled = true;
             text += `, and ${enemy.name} is dazzled — its next attack is halved.`;
           }
-          st.log.push({ kind: "ability", side, damage: 2, targetId: enemy.id, text });
+          st.log.push({ kind: "ability", side, damage: dmg, targetId: enemy.id, text });
+          break;
+        }
+        case "controlRod": {
+          const dmg = abilityDamage(2, enemy);
+          hurt(st, foe, theirs.active, dmg);
+          let text = `${me.name} slides in like a control rod — ${dmg} damage`;
+          if (enemy.abilityUsesLeft > 0) {
+            enemy.abilityUsesLeft -= 1;
+            text += `, and soaks up one of ${enemy.name}'s remaining ability uses.`;
+          } else {
+            text += ".";
+          }
+          st.log.push({ kind: "ability", side, damage: dmg, targetId: enemy.id, text });
+          break;
+        }
+        case "electronRipper": {
+          // Piercing: ignores Oxide Skin, Triple-Bond Shield and Inert alike.
+          const dmg = abilityDamage(4, enemy, true);
+          hurt(st, foe, theirs.active, dmg);
+          st.log.push({
+            kind: "ability",
+            side,
+            damage: dmg,
+            targetId: enemy.id,
+            text: `${me.name} tears electrons straight out of ${enemy.name} — ${dmg} damage that no skin or shield can dull.`,
+          });
+          break;
+        }
+        case "ignite": {
+          const dmg = abilityDamage(3, enemy);
+          hurt(st, foe, theirs.active, dmg);
+          hurt(st, side, mine.active, 1);
+          let text = `${me.name} bursts into flame on contact with air — ${dmg} damage to ${enemy.name}, 1 to itself`;
+          if (lingers(enemy)) {
+            enemy.burn = 1;
+            text += ", and the fire keeps burning.";
+          } else {
+            text += `, but ${enemy.name} will not keep burning.`;
+          }
+          st.log.push({ kind: "ability", side, damage: dmg, targetId: enemy.id, text });
           break;
         }
         case "boneWard": {
@@ -779,7 +922,9 @@ export function applyMove(state: DuelState, move: Move): DuelState {
         side,
         targetId: fused.id,
         text: `${sideName(side)} cauldron blazes — ${a.name} + ${b.name} fuse into ${opt.formula} (${fused.name})${
-          fused.stable ? ", a STABLE compound immune to lingering harm" : " — an UNSTABLE compound, forged at its own risk"
+          fused.stable
+            ? ", a STABLE compound immune to lingering harm"
+            : " — an UNSTABLE compound, forged at its own risk"
         }!`,
       });
       break;
@@ -802,17 +947,20 @@ function bestImmediateDamage(state: DuelState, side: SideId): number {
   const foe: SideId = side === 0 ? 1 : 0;
   const enemy = state.sides[foe].cards[state.sides[foe].active];
   if (me.hp <= 0) return 0;
-  let best = computeHit(me, s.cards, enemy).damage;
+  let best = computeHit(me, s.cards, enemy, semiconductorBonus(me, state.round)).damage;
   if (me.ability && ABILITIES[me.ability].kind === "active" && me.abilityUsesLeft > 0) {
     const abilityDmg =
       me.ability === "combust"
         ? computeHit(me, s.cards, enemy, 4).damage
-        : me.ability === "oxidise"
-          ? 2
-          : me.ability === "electronThief"
-            ? 3
-            : me.ability === "acidRain" || me.ability === "blindingFlare"
-              ? 2
+        : me.ability === "electronRipper"
+          ? 4
+          : me.ability === "electronThief" || me.ability === "ignite"
+            ? abilityDamage(3, enemy)
+            : me.ability === "oxidise" ||
+                me.ability === "acidRain" ||
+                me.ability === "blindingFlare" ||
+                me.ability === "controlRod"
+              ? abilityDamage(2, enemy)
               : 0;
     best = Math.max(best, abilityDmg);
   }
@@ -907,7 +1055,7 @@ export function chooseAiMove(state: DuelState, difficulty: Difficulty, rng: Rng)
     const kills =
       aliveCards(state, foe).length - after.sides[foe].cards.filter((c) => c.hp > 0).length;
 
-    let score = (enemyHpBefore - enemyHpAfter) + 8 * kills - 0.6 * (myHpBefore - myHpAfter);
+    let score = enemyHpBefore - enemyHpAfter + 8 * kills - 0.6 * (myHpBefore - myHpAfter);
     if (after.winner === side) score += 1000;
     if (after.winner === foe) score -= 1000;
 
