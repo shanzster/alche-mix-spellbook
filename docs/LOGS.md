@@ -2275,3 +2275,14 @@ NHS, Comteq, Gordon Heights) had no `schoolCodes/{CODE}` lookup doc yet (the
 app only self-heals it when a school/super admin opens their console).
 Backfilled all four with the Admin SDK; every school now resolves publicly.
 
+### Addendum — teacher console rail: hover labels
+
+Owner: "when hovered I need labels (teacher account)". The rail HAD a hover
+chip per icon, but the rail scrolls (`overflow-y-auto`), and any overflow
+value clips absolutely-positioned children on both axes — the chip was drawn
+to the right of the rail and clipped every time. Replaced by `useRailLabel()`
+in `teacher.tsx`: one fixed-position label rendered as the rail's sibling,
+positioned from the hovered/focused item's bounding box (mouse and keyboard).
+Verified by signing in as a seeded teacher in headless Chrome and hovering
+the third icon → "Gradebook" appears beside it.
+

@@ -279,13 +279,18 @@ function ShareCodes({ cls, code }: { cls: ClassInfo; code: string }) {
   return (
     <div
       className="mt-4 flex flex-col gap-2 rounded-xl px-4 py-3 text-xs sm:flex-row sm:items-center"
-      style={{ background: "color-mix(in oklab, var(--color-slate-sunken) 55%, transparent)", border: "1px solid var(--color-border)" }}
+      style={{
+        background: "color-mix(in oklab, var(--color-slate-sunken) 55%, transparent)",
+        border: "1px solid var(--color-border)",
+      }}
     >
       <div className="flex-1 text-parchment/70">
         <span className="font-ui font-semibold text-spectral">New students need both codes</span>
         {" — "}
         school{" "}
-        <span className="font-sans font-bold tracking-[0.2em] text-gold">{schoolCode ?? (cls.schoolId ? "…" : "none")}</span>
+        <span className="font-sans font-bold tracking-[0.2em] text-gold">
+          {schoolCode ?? (cls.schoolId ? "…" : "none")}
+        </span>
         {" then class "}
         <span className="font-sans font-bold tracking-[0.2em] text-teal">{code}</span>
         {". Or send the sign-up link, which fills both in."}
@@ -293,9 +298,12 @@ function ShareCodes({ cls, code }: { cls: ClassInfo; code: string }) {
       <button
         onClick={copyLink}
         className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-teal transition hover:brightness-110"
-        style={{ border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 35%, transparent)" }}
+        style={{
+          border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 35%, transparent)",
+        }}
       >
-        {copied ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />} {copied ? "Copied" : "Copy sign-up link"}
+        {copied ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}{" "}
+        {copied ? "Copied" : "Copy sign-up link"}
       </button>
     </div>
   );
@@ -3141,7 +3149,10 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
             {editingId ? "Edit lesson" : "Post a lesson"}
           </p>
           {editingId && (
-            <button onClick={resetForm} className="text-[11px] text-parchment/60 transition hover:text-spectral">
+            <button
+              onClick={resetForm}
+              className="text-[11px] text-parchment/60 transition hover:text-spectral"
+            >
               Cancel edit
             </button>
           )}
@@ -3188,7 +3199,9 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
               </button>
             </div>
             {links.length === 0 ? (
-              <p className="text-[11px] text-parchment/45">A slide deck, a video, a DepEd module PDF — anything with a web address.</p>
+              <p className="text-[11px] text-parchment/45">
+                A slide deck, a video, a DepEd module PDF — anything with a web address.
+              </p>
             ) : (
               <div className="space-y-2">
                 {links.map((l, i) => (
@@ -3243,10 +3256,15 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
                       on
                         ? {
                             color: "var(--color-emerald-elixir)",
-                            background: "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)",
-                            border: "1px solid color-mix(in oklab, var(--color-emerald-elixir) 40%, transparent)",
+                            background:
+                              "color-mix(in oklab, var(--color-emerald-elixir) 12%, transparent)",
+                            border:
+                              "1px solid color-mix(in oklab, var(--color-emerald-elixir) 40%, transparent)",
                           }
-                        : { color: "var(--color-parchment)", border: "1px solid var(--color-border)" }
+                        : {
+                            color: "var(--color-parchment)",
+                            border: "1px solid var(--color-border)",
+                          }
                     }
                   >
                     {m.label}
@@ -3324,7 +3342,8 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
                       <span>{fmtDate(l.createdAt)}</span>
                       {(l.links?.length ?? 0) > 0 && (
                         <span className="inline-flex items-center gap-1">
-                          <Link2 className="h-3 w-3" /> {l.links!.length} {l.links!.length === 1 ? "link" : "links"}
+                          <Link2 className="h-3 w-3" /> {l.links!.length}{" "}
+                          {l.links!.length === 1 ? "link" : "links"}
                         </span>
                       )}
                       {mods.length > 0 && <span>Practise: {mods.join(", ")}</span>}
@@ -3334,7 +3353,10 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
                     <button
                       onClick={() => startEdit(l)}
                       className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
-                      style={{ color: "var(--color-parchment)", border: "1px solid var(--color-border)" }}
+                      style={{
+                        color: "var(--color-parchment)",
+                        border: "1px solid var(--color-border)",
+                      }}
                     >
                       <Pencil className="h-3 w-3" /> Edit
                     </button>
@@ -3354,7 +3376,8 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
                       className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] transition hover:brightness-110"
                       style={{
                         color: "var(--color-crimson)",
-                        border: "1px solid color-mix(in oklab, var(--color-crimson) 35%, transparent)",
+                        border:
+                          "1px solid color-mix(in oklab, var(--color-crimson) 35%, transparent)",
                       }}
                     >
                       <Trash2 className="h-3 w-3" /> Delete
@@ -3389,13 +3412,36 @@ function LessonsTab({ classes, classId, setClassId }: TabProps) {
   );
 }
 
-/** Hover name chip for the console rail — same language as the student rail. */
-function RailChip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="glass-strong pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium text-spectral opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
-      {children}
+/**
+ * Hover name label for the console rail (owner, 2026-12-01: "when hovered I
+ * need labels"). The rail scrolls (`overflow-y-auto`), and any overflow value
+ * clips absolutely-positioned children on BOTH axes — so a chip rendered
+ * inside the rail to its right was never visible. The label is therefore ONE
+ * fixed-position element rendered as the rail's sibling, placed next to
+ * whichever item is hovered or focused.
+ */
+function useRailLabel() {
+  const [chip, setChip] = useState<{ label: string; x: number; y: number } | null>(null);
+  const show = (label: string, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setChip({ label, x: r.right + 12, y: r.top + r.height / 2 });
+  };
+  const bind = (label: string) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => show(label, e.currentTarget),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => show(label, e.currentTarget),
+    onMouseLeave: () => setChip(null),
+    onBlur: () => setChip(null),
+  });
+  const node = chip ? (
+    <span
+      aria-hidden
+      className="glass-strong pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium text-spectral md:block"
+      style={{ left: chip.x, top: chip.y }}
+    >
+      {chip.label}
     </span>
-  );
+  ) : null;
+  return { bind, node };
 }
 
 /** Mobile bottom sheet for the overflow sections — a real dialog: Escape
@@ -3500,6 +3546,7 @@ function TeacherConsole() {
 
   const activeClasses = classes.filter((c) => !c.archived);
 
+  const rail = useRailLabel();
   return (
     <div
       className="grimoire-display bg-arcane min-h-screen text-spectral"
@@ -3524,9 +3571,9 @@ function TeacherConsole() {
           to="/"
           aria-label="AlcheMix home"
           className="group relative flex h-11 w-10 flex-shrink-0 items-center justify-center"
+          {...rail.bind("AlcheMix · Educator")}
         >
           <img src="/images/logo-outline.png" alt="" className="h-7 w-7 object-contain" />
-          <RailChip>AlcheMix · Educator</RailChip>
         </Link>
 
         <div
@@ -3542,6 +3589,7 @@ function TeacherConsole() {
               onClick={() => setTab(t.key)}
               aria-label={t.label}
               className="group relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-teal/10"
+              {...rail.bind(t.label)}
               style={{
                 color: active ? "var(--color-emerald-elixir)" : "var(--color-parchment)",
                 background: active
@@ -3550,7 +3598,6 @@ function TeacherConsole() {
               }}
             >
               <t.icon className="h-[18px] w-[18px]" />
-              <RailChip>{t.label}</RailChip>
             </button>
           );
         })}
@@ -3560,19 +3607,19 @@ function TeacherConsole() {
           style={{ background: "var(--color-border)" }}
         />
 
-        <div className="group relative flex-shrink-0">
+        <div className="group relative flex-shrink-0" {...rail.bind("Theme")}>
           <ThemeToggle className="!h-10 !w-10 !rounded-xl !border-0 !bg-transparent" />
-          <RailChip>Theme</RailChip>
         </div>
         <button
           onClick={handleSignOut}
           aria-label="Sign out"
           className="group relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-parchment/60 transition-colors hover:bg-crimson/10 hover:text-crimson"
+          {...rail.bind("Sign out")}
         >
           <LogOut className="h-4 w-4" />
-          <RailChip>Sign out</RailChip>
         </button>
       </nav>
+      {rail.node}
 
       {/* ── Mobile top bar ── */}
       <header className="glass-strong md:hidden fixed top-2 inset-x-2 z-40 flex h-14 items-center justify-between rounded-2xl px-4">
