@@ -2269,3 +2269,9 @@ not yet saved), `users/*` 403. This also unblocks the CMS saves and the
 teacher's `schoolId` stamp on accept. To redeploy later: the same three lines
 in a node script, or fix the service account's roles and use the CLI.
 
+Follow-up: `LSBTST` still said "No school matches that code" after the rules
+deploy — the four schools created before 2026-11-28 (lsb-test, Olongapo City
+NHS, Comteq, Gordon Heights) had no `schoolCodes/{CODE}` lookup doc yet (the
+app only self-heals it when a school/super admin opens their console).
+Backfilled all four with the Admin SDK; every school now resolves publicly.
+
