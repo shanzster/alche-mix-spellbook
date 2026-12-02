@@ -40,6 +40,15 @@ export function formulaDisplay(formula: string): string {
   return formula.replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[Number(d)]);
 }
 
+// ── Rendered PNG faces ───────────────────────────────────────────────────────
+// Compounds with a hand-laid printable card at public/other_cards/mix/<formula>.png
+// (rendered by `npm run render:mix-cards` — scripts/render-mix-cards.ts). Any
+// formula NOT listed here falls back to the inline SVG data card below.
+const MIX_CARD_PNG = new Set(["H2O", "LiH", "BH3", "Li2O", "B2O3"]);
+export function mixCardPng(formula: string): string | undefined {
+  return MIX_CARD_PNG.has(formula) ? `/other_cards/mix/${formula}.png` : undefined;
+}
+
 // ── SVG data-card face for mix-forged compounds ─────────────────────────────
 const BOND_ACCENT: Record<"ionic" | "covalent", string> = {
   ionic: "#d4b25a", // gold — electrons handed over
@@ -135,7 +144,9 @@ export function forgedFromMix(mix: MixResult): ForgedCard | undefined {
     bond: mix.bond,
     uses: mix.uses,
     hazard,
-    image: mixCardImage({ name, formula: mix.formula, bond: mix.bond, uses: mix.uses, hazard }),
+    image:
+      mixCardPng(mix.formula) ??
+      mixCardImage({ name, formula: mix.formula, bond: mix.bond, uses: mix.uses, hazard }),
   };
 }
 

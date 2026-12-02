@@ -36,6 +36,32 @@ The current build:
   is not in `AR_ELEMENTS` and not compiled into `targets.mind` yet.
 - **Behaviour:** camera opens → looks for the card → the crystal stands up out of
   the card and slowly turns → tracks the card as it moves.
+- **Mixing (Alche-mix):** with two element cards active, the "Alche-mix them?"
+  button runs the pair through the real valence combiner (`combine()` in
+  `src/lib/cards.ts`) — no per-pair wiring. What the six scannable cards forge
+  (verified 2026-12-02):
+
+  | Pair | Outcome |
+  |---|---|
+  | H + O | **H₂O** Water (covalent) |
+  | H + Li | **LiH** Lithium hydride (ionic, flammable) |
+  | H + B | **BH₃** Borane (covalent, flammable, *unstable* — dimerises to diborane B₂H₆) |
+  | Li + O | **Li₂O** Lithium oxide (ionic, corrosive) |
+  | B + O | **B₂O₃** Boron trioxide (covalent, harmful — borosilicate glass) |
+  | Li + B | refused — boron forms rigid boride networks, not a simple salt |
+  | He + anything | refused — noble gas, full outer shell |
+  | Ax (mythic) + anything | the hard-coded "3rd_card" sample reveal |
+
+  A refusal is a teaching reveal (inert card → tap → the reason), not an error.
+  Forged compounds register to the Grimoire as `mix:<formula>`.
+- **Compound card faces (PNG):** the five compounds above have printable
+  1200×1600 card faces at `public/other_cards/mix/<formula>.png`, rendered by
+  `npm run render:mix-cards` (`scripts/render-mix-cards.ts` — headless Chrome,
+  data pulled from `combine()`, only the 2-D atom layout is hand-placed). The
+  AR reveal pops the PNG like the mythic card; the Grimoire shows and prints
+  it. A formula without a PNG falls back to the inline SVG data card
+  (`mixCardImage` in `src/lib/forged.ts`). To add one: add a layout to
+  `LAYOUTS` in the script, run it, and add the formula to `MIX_CARD_PNG`.
 
 Not to be confused with:
 

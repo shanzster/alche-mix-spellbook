@@ -75,6 +75,48 @@
 
 Verified: `npx tsc --noEmit` 0, `npm run build` 0.
 
+### Mix-and-match across the six scannable cards (owner: "we should be able to mix and match them now")
+
+- The AR mix already routes every pair of REAL element cards through the
+  valence combiner, so nothing per-pair was needed — but running all ten
+  H/He/Li/B/O pairs through `combine()` exposed two chemistry gaps:
+  - **Li + B** produced "Li₃B — Lithium Boride", which does not exist (boron is
+    a metalloid and never sits as a B³⁻ anion; real borides like MgB₂ are
+    network solids). `combineCards()` now refuses **any metal + boron** pair
+    with a teaching reason, the same way it already refuses metal + metal.
+    Side effect: the fictional `Li3B`/`Na3B`/`Mg3B2`/`AlB`/`K3B`/`Ca3B2`/`Be3B2`
+    ids drop out of the forged-card registry; none had a known-compound entry,
+    so the Codex never listed them.
+  - **H + B** produced a bare "BH₃ — Boron Trihydride" with no facts. Added a
+    `COMPOUND_INFO.BH3` entry: **Borane**, flammable, `unstable: true`, with
+    the dimerisation to diborane (B₂H₆) as its teaching line.
+- Full outcome table for the six cards is in `AR_IMPLEMENTATION.MD` ("Mixing").
+  Same engine powers the Cauldron, Codex, landing-page forge and duels, so the
+  fix applies everywhere.
+
+Verified: `npx tsc --noEmit` 0, `npm run build` 0, `eslint src/lib/cards.ts` 0.
+
+### PNG card faces for the five forgeable compounds (owner: "create png cards for the mixtures")
+
+- `scripts/render-mix-cards.ts` (`npm run render:mix-cards`) lays each
+  compound out as HTML/SVG in the printed-card idiom (ink navy, gold double
+  rule + corner gems, swirl bands in the two elements' colours, a vignette
+  with a ball-and-stick diagram — dashed sticks + charge badges for ionic,
+  solid sticks for covalent — big serif formula with true subscripts, italic
+  "uses" line, hazard/unstable strip, formula ribbon) and screenshots it with
+  headless Chrome at 2× → `public/other_cards/mix/{H2O,LiH,BH3,Li2O,B2O3}.png`
+  (~1 MB each, 1200×1600). Name/bond/uses/hazard come from `combine()`, so
+  the card can never disagree with the engine; only the atom positions are
+  hand-placed (`LAYOUTS`).
+- `forgedFromMix()` now prefers the PNG (`mixCardPng`) and keeps the inline
+  SVG data card as the fallback for every other formula, so nothing else in
+  the Grimoire/print flow changed. The AR forged reveal pops the PNG the way
+  the mythic card does; compounds without a PNG still get the data panel.
+- Not done: the other ~40 compounds the full 20-card deck can forge still use
+  the SVG fallback — add a `LAYOUTS` entry per formula when their cards land.
+
+Verified: `npx tsc --noEmit` 0, `npm run build` 0.
+
 ---
 
 ## 2026-10-28 (Tuesday)

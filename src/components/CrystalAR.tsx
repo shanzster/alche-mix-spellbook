@@ -1286,49 +1286,59 @@ export function CrystalAR({
       {/* ── Mix ceremony: a REAL compound forged — its data card pops up ── */}
       {mixPhase === "revealed" && mixOutcome.kind === "forged" && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-slate-sunken/90 p-6 backdrop-blur">
-          <div
-            className="animate-card-pop flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl p-6 text-center shadow-2xl"
-            style={{
-              background:
-                "linear-gradient(160deg, color-mix(in oklab, var(--color-wraith) 14%, transparent), color-mix(in oklab, var(--color-slate-sunken) 96%, transparent))",
-              border: "1.5px solid color-mix(in oklab, var(--color-wraith) 50%, transparent)",
-              boxShadow: "0 0 60px -18px var(--color-wraith)",
-            }}
-          >
-            {mixOutcome.card.bond && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] tracking-[0.15em] uppercase"
-                style={{
-                  color:
-                    mixOutcome.card.bond === "ionic"
-                      ? "var(--color-gold)"
-                      : "var(--color-emerald-elixir)",
-                  background:
-                    mixOutcome.card.bond === "ionic"
-                      ? "color-mix(in oklab, var(--color-gold) 14%, transparent)"
-                      : "color-mix(in oklab, var(--color-emerald-elixir) 14%, transparent)",
-                  border:
-                    mixOutcome.card.bond === "ionic"
-                      ? "1px solid color-mix(in oklab, var(--color-gold) 40%, transparent)"
-                      : "1px solid color-mix(in oklab, var(--color-emerald-elixir) 40%, transparent)",
-                }}
-              >
-                {mixOutcome.card.bond} bond
+          {/* A rendered PNG face (public/other_cards/mix) pops like the mythic
+              card; compounds without one get the inline data panel. */}
+          {!mixOutcome.card.image.startsWith("data:") ? (
+            <img
+              src={mixOutcome.card.image}
+              alt={`${mixOutcome.card.name} — a newly forged compound card`}
+              className="animate-card-pop max-h-[60vh] w-auto rounded-2xl shadow-2xl"
+            />
+          ) : (
+            <div
+              className="animate-card-pop flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl p-6 text-center shadow-2xl"
+              style={{
+                background:
+                  "linear-gradient(160deg, color-mix(in oklab, var(--color-wraith) 14%, transparent), color-mix(in oklab, var(--color-slate-sunken) 96%, transparent))",
+                border: "1.5px solid color-mix(in oklab, var(--color-wraith) 50%, transparent)",
+                boxShadow: "0 0 60px -18px var(--color-wraith)",
+              }}
+            >
+              {mixOutcome.card.bond && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] tracking-[0.15em] uppercase"
+                  style={{
+                    color:
+                      mixOutcome.card.bond === "ionic"
+                        ? "var(--color-gold)"
+                        : "var(--color-emerald-elixir)",
+                    background:
+                      mixOutcome.card.bond === "ionic"
+                        ? "color-mix(in oklab, var(--color-gold) 14%, transparent)"
+                        : "color-mix(in oklab, var(--color-emerald-elixir) 14%, transparent)",
+                    border:
+                      mixOutcome.card.bond === "ionic"
+                        ? "1px solid color-mix(in oklab, var(--color-gold) 40%, transparent)"
+                        : "1px solid color-mix(in oklab, var(--color-emerald-elixir) 40%, transparent)",
+                  }}
+                >
+                  {mixOutcome.card.bond} bond
+                </span>
+              )}
+              <span className="font-sans text-6xl font-semibold text-spectral">
+                {formulaDisplay(mixOutcome.card.formula ?? "")}
               </span>
-            )}
-            <span className="font-sans text-6xl font-semibold text-spectral">
-              {formulaDisplay(mixOutcome.card.formula ?? "")}
-            </span>
-            <span className="font-display text-lg text-parchment">{mixOutcome.card.name}</span>
-            {mixOutcome.card.uses && (
-              <span className="text-sm text-parchment/70">{mixOutcome.card.uses}</span>
-            )}
-            {mixOutcome.card.hazard && (
-              <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-crimson">
-                <AlertTriangle className="h-3.5 w-3.5" /> {mixOutcome.card.hazard}
-              </span>
-            )}
-          </div>
+              <span className="font-display text-lg text-parchment">{mixOutcome.card.name}</span>
+              {mixOutcome.card.uses && (
+                <span className="text-sm text-parchment/70">{mixOutcome.card.uses}</span>
+              )}
+              {mixOutcome.card.hazard && (
+                <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-crimson">
+                  <AlertTriangle className="h-3.5 w-3.5" /> {mixOutcome.card.hazard}
+                </span>
+              )}
+            </div>
+          )}
           <p className="flex items-center gap-1.5 text-sm text-gold text-glow-teal">
             <Sparkles className="h-4 w-4" /> New compound forged into your Grimoire
           </p>

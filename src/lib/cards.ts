@@ -364,6 +364,16 @@ export function combineCards(a: Card, b: Card): MixResult {
   if (noble) return noble;
   if (a.kind === "metal" && b.kind === "metal")
     return { valid: false, reason: "Two metals form an alloy, not a molecular compound." };
+  // Boron is a metalloid: it never takes a metal's electrons as a B³⁻ anion, so
+  // the valence maths would invent salts (Li₃B, Mg₃B₂…) that don't exist. Real
+  // metal borides (MgB₂, CaB₆…) are rigid networks, not simple ionic compounds.
+  if ((a.symbol === "B" && b.kind === "metal") || (b.symbol === "B" && a.kind === "metal")) {
+    const metal = a.kind === "metal" ? a : b;
+    return {
+      valid: false,
+      reason: `Boron won't take ${metal.name}'s electrons as a simple salt — it builds rigid boride networks instead (like MgB₂, a superconductor). Pair boron with hydrogen, oxygen or a halogen.`,
+    };
+  }
   if (a.symbol === b.symbol)
     return { valid: false, reason: "Mix two different cards to forge a compound." };
 
@@ -641,6 +651,13 @@ const COMPOUND_INFO: Record<string, CompoundInfo> = {
     name: "Boron nitride",
     uses: "A lubricant as slippery as graphite; a ceramic as hard as diamond.",
     hazard: "none",
+  },
+  BH3: {
+    name: "Borane",
+    uses: "Too reactive to bottle — two BH₃ instantly pair up as diborane (B₂H₆), a rocket-fuel candidate.",
+    hazard: "flammable",
+    unstable: true,
+    note: "Pure BH₃ lasts only an instant before it dimerises to diborane.",
   },
   SiO2: {
     name: "Silicon dioxide (silica, quartz)",

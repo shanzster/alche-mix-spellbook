@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "compile:ar": "node scripts/compile-mind-target.mjs",
+    "render:mix-cards": "tsx scripts/render-mix-cards.ts",
     "seed": "tsx scripts/seed.ts",
     "seed:wipe": "tsx scripts/seed.ts --wipe"
   },
