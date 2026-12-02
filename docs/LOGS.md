@@ -7,6 +7,76 @@
 
 ---
 
+## 2026-12-02 (Tuesday)
+
+> AR Scanner: three more scannable elements — **Lithium, Boron, Oxygen** —
+> each with the two-stage crystal → humanoid reveal. No logic change; the
+> scanner, Grimoire and mix ceremony all key off `AR_ELEMENTS`.
+
+### Lithium, Boron, Oxygen join the AR deck
+
+- **Models** copied from the owner's `05_MISC/3D_Models/` into
+  `public/3d-models/{lithium,boron,oxygen}/<el>-crystal.glb` +
+  `<el>-humanoid.glb` (the oxygen pair had no file extension — renamed on copy).
+  ~45 MB of static assets, same order of size as the existing He/H pairs.
+- **`AR_ELEMENTS`** (`CrystalAR.tsx`) gained the three entries (real masses,
+  categories, three short facts each) appended after hydrogen — anchor index =
+  compile order, so new elements always go at the END.
+- **Trigger cards:** the owner delivered real card art for Li/B/N/O the same
+  day (248×331 exports — fine, but a 2× export would give MindAR more feature
+  points). Renamed to `image-trigger-<element>.png`; the generated placeholders
+  I had used for a few hours were overwritten. Nitrogen's card is in place but
+  it has no model, so it stays out of `AR_ELEMENTS` and the compile for now.
+- **`targets.mind`** recompiled with all six cards (default list in
+  `scripts/compile-mind-target.mjs` updated to match). `CARD_COLOR` in
+  `cards.tsx` now has every AR element so Grimoire tiles pick up their colour.
+- **Not done:** Nitrogen — no nitrogen model exists in `05_MISC/3D_Models/`
+  (there is one unlabelled `hf_20261017_202943_….glb` with a coral/pink texture
+  that may or may not be it). `AR_IMPLEMENTATION.MD` updated accordingly.
+- **`05_MISC/3D_Models/IMPORT_LOG.md`** (outside the repo, next to the raw
+  files) now tracks every model's import status so nothing is copied twice.
+
+### Two-card cap on the AR scanner (owner: "limit the 3D to only 2 cards")
+
+- Three cards in frame meant three ~15 MB-texture models rendering plus three
+  tracks per frame — phones stuttered or crashed. `MAX_CARDS = 2` in
+  `CrystalAR.tsx`: MindAR now tracks `MAX_CARDS + 1` targets (was
+  `AR_ELEMENTS.length` — every tracked target costs CPU each frame), the first
+  two cards found are "active" (drawn, mixable, claimed to the Grimoire), any
+  further card is tracked but its spinner is hidden, it isn't tappable, isn't
+  claimed, and doesn't feed the mix.
+- **Modal:** when a third card appears, an alert dialog — "Only two cards may
+  be present in the forging" — covers the viewport; the Alche-mix button hides.
+  It clears itself the moment a card leaves the frame (a waiting third card is
+  then promoted and summoned), or "Dismiss" hides it for that episode.
+- Found/lost bookkeeping moved from a `Set` to an ordered `inFrame` list +
+  `applyCap()`, and the first-find ceremony into `summon(t)` so promotion can
+  trigger it.
+
+### Models load on demand, with a background prefetch (owner: "isn't this slow?")
+
+- Before: all 12 element models (each with three 2048² textures, ~50 MB of GPU
+  memory per model once decoded) loaded the moment the camera started —
+  several hundred MB on a phone, regardless of which cards were shown. That,
+  not the card count, was the deeper crash risk.
+- Now (`CrystalAR.tsx`): `t.ensureLoaded()` runs when a card becomes ACTIVE
+  (crystal first, humanoid right after so it's ready by the tap); `t.unload()`
+  disposes geometry, materials and textures `UNLOAD_AFTER_MS` (10 s) after the
+  card leaves the frame (a re-find cancels it). A `gen` counter makes stale
+  loader callbacks harmless. Stop/unmount unloads everything.
+- The slow part is hidden by a **sequential background prefetch** started when
+  the session starts: it fetches every model file (crystals first, one at a
+  time, `priority: "low"`) so the bytes are in the HTTP cache / the service
+  worker's `3d-models` cache by the time a card is seen; the first-seen cost is
+  then parse + GPU upload, typically well under a second. A cold cache on
+  mobile data is the worst case; a gold "Summoning <element>…" pill covers it.
+- Trade-off accepted: a card that was revealed to its humanoid, taken away for
+  >10 s and shown again comes back as a crystal (one tap to reveal again).
+
+Verified: `npx tsc --noEmit` 0, `npm run build` 0.
+
+---
+
 ## 2026-10-28 (Tuesday)
 
 > System audit of data handling / data flows, and a `DATA_INVENTORY.md` refresh

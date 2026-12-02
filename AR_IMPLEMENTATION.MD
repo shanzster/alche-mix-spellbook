@@ -17,8 +17,23 @@ model follows the card as you move, tilt and rotate it.
 
 The current build:
 
-- **Trigger images:** `public/image-trigger/image-trigger-<element>.png` (currently `alchemix`, `helium`)
-- **3D models:** `public/3d-models/<element>/scene.gltf` (folder per element, lower case — GLTF + `scene.bin` + textures)
+- **Trigger images:** `public/image-trigger/image-trigger-<element>.png` (currently `alchemix`, `helium`, `hydrogen`, `lithium`, `boron`, `oxygen`)
+- **3D models:** `public/3d-models/<element>/` — either a single `scene.gltf` (Alchemix) or a two-stage reveal pair `<element>-crystal.glb` + `<element>-humanoid.glb` (every real element so far)
+- **Card cap:** a forging takes exactly two cards. `MAX_CARDS = 2` in
+  `CrystalAR.tsx`: MindAR tracks `MAX_CARDS + 1` targets so a third card can be
+  *detected*, but only the first two cards found get a 3D model; the third is
+  drawn as nothing and a modal ("Only two cards may be present in the forging")
+  asks the student to remove one. It clears itself when a card leaves the frame,
+  and a waiting third card is promoted when one of the first two is taken away.
+- **Models load on demand.** Nothing is parsed or uploaded to the GPU until a
+  card is actually seen (`ensureLoaded`); a card that stays out of frame for
+  `UNLOAD_AFTER_MS` (10 s) has its model disposed, textures included. Meanwhile
+  a background prefetch (crystals first, then humanoids, one file at a time)
+  warms the HTTP / service-worker cache, so the first-seen wait is normally just
+  parse + upload, shown as a "Summoning <element>…" pill. Worst case (cold cache
+  on mobile data) is the file's download time, visible in the same pill.
+- **Nitrogen** has trigger art (`image-trigger-nitrogen.png`) but **no model**, so it
+  is not in `AR_ELEMENTS` and not compiled into `targets.mind` yet.
 - **Behaviour:** camera opens → looks for the card → the crystal stands up out of
   the card and slowly turns → tracks the card as it moves.
 
@@ -36,7 +51,7 @@ Not to be confused with:
 
 | Piece | Location | Notes |
 |---|---|---|
-| Trigger images | `public/image-trigger/image-trigger-<element>.png` | one card per element (532×796) |
+| Trigger images | `public/image-trigger/image-trigger-<element>.png` | one card per element (He/H 490×658; Li/B/N/O 248×331 — a 2× export would track better; Alchemix 532×796) |
 | Compiled tracking target | `public/targets.mind` | **generated** — do not hand-edit |
 | 3D crystal model | `public/3d-models/alchemix/scene.gltf` (+ `.bin`, `textures/`) | loaded via Three's `GLTFLoader` |
 | AR viewport component | `src/components/CrystalAR.tsx` | camera + MindAR + model |
@@ -155,6 +170,10 @@ npm run dev
    node scripts/compile-mind-target.mjs \
      public/image-trigger/image-trigger-alchemix.png \
      public/image-trigger/image-trigger-helium.png \
+     public/image-trigger/image-trigger-hydrogen.png \
+     public/image-trigger/image-trigger-lithium.png \
+     public/image-trigger/image-trigger-boron.png \
+     public/image-trigger/image-trigger-oxygen.png \
      public/image-trigger/image-trigger-<new-element>.png \
      public/targets.mind
    ```
@@ -162,9 +181,18 @@ npm run dev
    and just run `npm run compile:ar`.)
 3. Add the element to `AR_ELEMENTS` in `CrystalAR.tsx` (same position as its
    compile order) with its `key` matching the model folder name, and drop its
-   model at `public/3d-models/<key>/scene.gltf`. Anchors, info cards, bursts and
-   scan recording all follow from that one entry — plus a quiz in `QUIZZES`
-   (keyed by the same `key`) in `src/routes/scanner.tsx`.
+   models at `public/3d-models/<key>/<key>-crystal.glb` + `<key>-humanoid.glb`
+   (set `reveal: { crystal, humanoid }`), or a single `scene.gltf` (set nothing —
+   it's the default). Anchors, info cards, bursts and scan recording all follow
+   from that one entry. Add its accent colour to `CARD_COLOR` in
+   `src/routes/cards.tsx` so the Grimoire tile matches.
+
+**Before importing any model, check `05_MISC/3D_Models/IMPORT_LOG.md`** (outside the repo) — it tracks which raw files are already in `public/3d-models/`.
+
+**Still missing (as of 2026-12-02):** nitrogen and the other 13 base elements
+have neither a trigger card nor a model. The raw models live in
+`05_MISC/3D_Models/` outside the repo (copy them in, renaming the extension-less
+files to `.glb`).
 
 **Ideas (not yet built)**
 

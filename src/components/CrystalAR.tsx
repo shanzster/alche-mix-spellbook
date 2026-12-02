@@ -25,11 +25,22 @@ import { forgedFromMix, formulaDisplay, type ForgedCard } from "../lib/forged";
 const MIND_SRC = "/targets.mind";
 
 // Tuning knobs for how each model sits on its card.
-const MODEL_SIZE = 3.0;   // longest dimension, in MindAR units (card width = 1) — ~3× the card, deliberately towering
+const MODEL_SIZE = 3.0; // longest dimension, in MindAR units (card width = 1) — ~3× the card, deliberately towering
 const SPIN_SPEED = 0.012; // radians/frame turntable spin
+// A forging takes exactly two cards. Only the first MAX_CARDS cards found get a
+// 3D model (each is ~15 MB of textures — three at once stutters/crashes phones);
+// any extra card is tracked but drawn as nothing, and a modal asks the student
+// to take it away. MindAR must still SEE the extra card to warn about it, hence
+// it tracks one more than the cap.
+const MAX_CARDS = 2;
+// Models load ON DEMAND — the first time a card goes active — and are disposed
+// (GPU memory freed) this long after the card leaves the frame. Long enough
+// that tracking flicker / a quick re-aim never re-parses; short enough that a
+// student flipping through the whole deck never holds more than a few models.
+const UNLOAD_AFTER_MS = 10_000;
 
 export interface ARElement {
-  key: string;      // folder name under public/3d-models/, all lower case
+  key: string; // folder name under public/3d-models/, all lower case
   symbol: string;
   name: string;
   number: number;
@@ -99,6 +110,61 @@ export const AR_ELEMENTS: ARElement[] = [
       humanoid: "/3d-models/hydrogen/hydrogen-humanoid.glb",
     },
   },
+  // ── Added 2026-12-02 (Li, B, O). Nitrogen has card art but no model yet.
+  {
+    key: "lithium",
+    symbol: "Li",
+    name: "Lithium",
+    number: 3,
+    mass: "6.94",
+    category: "Alkali Metal",
+    facts: [
+      "State: Soft, silvery metal",
+      "Lightest metal — floats on oil",
+      "Powers rechargeable batteries",
+    ],
+    image: "/image-trigger/image-trigger-lithium.png",
+    reveal: {
+      crystal: "/3d-models/lithium/lithium-crystal.glb",
+      humanoid: "/3d-models/lithium/lithium-humanoid.glb",
+    },
+  },
+  {
+    key: "boron",
+    symbol: "B",
+    name: "Boron",
+    number: 5,
+    mass: "10.81",
+    category: "Metalloid",
+    facts: [
+      "State: Hard, brittle solid",
+      "Found in borax and boric acid",
+      "Toughens glass — heat-proof labware",
+    ],
+    image: "/image-trigger/image-trigger-boron.png",
+    reveal: {
+      crystal: "/3d-models/boron/boron-crystal.glb",
+      humanoid: "/3d-models/boron/boron-humanoid.glb",
+    },
+  },
+  {
+    key: "oxygen",
+    symbol: "O",
+    name: "Oxygen",
+    number: 8,
+    mass: "15.999",
+    category: "Reactive Nonmetal",
+    facts: [
+      "State: Colorless, odorless gas",
+      "About 21% of the air we breathe",
+      "Every flame needs it to burn",
+    ],
+    image: "/image-trigger/image-trigger-oxygen.png",
+    reveal: {
+      crystal: "/3d-models/oxygen/oxygen-crystal.glb",
+      humanoid: "/3d-models/oxygen/oxygen-humanoid.glb",
+    },
+  },
 ];
 
 /** The element's single/base model, when it doesn't use a two-stage reveal. */
@@ -120,9 +186,29 @@ function seatModel(model: THREE.Object3D): THREE.Group {
   model.position.sub(center); // geometric centre → holder origin
   const scale = MODEL_SIZE / (Math.max(size.x, size.y, size.z) || 1);
   holder.scale.setScalar(scale);
-  holder.rotation.x = Math.PI / 2;          // model up (+Y) → out of the card (+Z)
+  holder.rotation.x = Math.PI / 2; // model up (+Y) → out of the card (+Z)
   holder.position.z = (size.y * scale) / 2; // lift so the base rests on the card
   return holder;
+}
+
+/**
+ * Free everything a loaded model holds on the GPU: geometries, materials and
+ * every texture hanging off those materials (base colour, normal, metal/rough —
+ * each of ours is 2048², ~16 MB decoded). Call AFTER removing it from the scene.
+ */
+function disposeObject(obj: THREE.Object3D) {
+  obj.traverse((n) => {
+    const mesh = n as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mats.forEach((m) => {
+      Object.values(m as unknown as Record<string, unknown>).forEach((v) => {
+        if (v instanceof THREE.Texture) v.dispose();
+      });
+      m.dispose();
+    });
+  });
 }
 
 /** Fade an entire model (all meshes) to an opacity, toggling transparency. */
@@ -235,8 +321,9 @@ function makeInfoPanel(el: ARElement): THREE.Mesh {
 // The camera's Start click already counts as the user gesture browsers require.
 function playChime() {
   try {
-    const Ctor = window.AudioContext
-      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
     const ctx = new Ctor();
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
@@ -308,6 +395,13 @@ export function CrystalAR({
   // How many element cards are on screen at once — the "Alche-mix them?" button
   // only appears when two or more are visible together.
   const [visibleCount, setVisibleCount] = useState(0);
+  // More than MAX_CARDS cards in frame → the "only two cards" modal. It clears
+  // itself as soon as a card is taken away; "Dismiss" hides it for this episode.
+  const [tooMany, setTooMany] = useState(false);
+  const [tooManyDismissed, setTooManyDismissed] = useState(false);
+  // Names of active cards whose model is still downloading/parsing — drives the
+  // "Summoning X…" pill so an on-demand load reads as ceremony, not lag.
+  const [loadingNames, setLoadingNames] = useState<string[]>([]);
   // The mix ceremony: idle → swirling (Bohr atom) → revealed (new card pops up)
   // or refused (the mixture chemically refuses — a teaching moment).
   const [mixPhase, setMixPhase] = useState<"idle" | "swirling" | "revealed" | "refused">("idle");
@@ -328,9 +422,7 @@ export function CrystalAR({
       mindar.stop();
       // Belt-and-suspenders: strip any MindAR-injected overlay (scanning laser /
       // loading spinner) so it can't linger on the page after we stop.
-      containerRef.current
-        ?.querySelectorAll(".mindar-ui-overlay")
-        .forEach((el) => el.remove());
+      containerRef.current?.querySelectorAll(".mindar-ui-overlay").forEach((el) => el.remove());
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     } catch {
       /* ignore */
@@ -342,6 +434,9 @@ export function CrystalAR({
     resetMix();
     setVisibleCount(0);
     visibleSymbolsRef.current.clear();
+    setTooMany(false);
+    setTooManyDismissed(false);
+    setLoadingNames([]);
   };
 
   // ── Alche-mix ceremony ──────────────────────────────────────────────────────
@@ -368,7 +463,9 @@ export function CrystalAR({
           : { kind: "refused", reason: mix.reason ?? "No compound forms from this pair." };
       } else {
         // A visible target that isn't a combinable element card (e.g. Helium).
-        const stubborn = AR_ELEMENTS.find((e) => symbols.includes(e.symbol) && !cardBySymbol(e.symbol));
+        const stubborn = AR_ELEMENTS.find(
+          (e) => symbols.includes(e.symbol) && !cardBySymbol(e.symbol),
+        );
         outcome = {
           kind: "refused",
           reason: stubborn ? refusalFor(stubborn) : "These cards refuse to combine.",
@@ -380,20 +477,23 @@ export function CrystalAR({
     setMixPhase("swirling");
     playChime();
     if (mixTimerRef.current) window.clearTimeout(mixTimerRef.current);
-    mixTimerRef.current = window.setTimeout(() => {
-      mixTimerRef.current = null;
-      if (outcome.kind === "refused") {
-        setMixPhase("refused"); // nothing to register — the lesson IS the reveal
-        return;
-      }
-      setMixPhase("revealed");
-      if (outcome.kind === "forged") {
-        // Register the compound card AND the formula to the Grimoire.
-        onMix?.(outcome.card.id, outcome.card.formula);
-      } else {
-        onMix?.(MIX_FORGED_ID); // register the new card to the Grimoire
-      }
-    }, outcome.kind === "refused" ? 1500 : 2600); // a refusal fizzles sooner
+    mixTimerRef.current = window.setTimeout(
+      () => {
+        mixTimerRef.current = null;
+        if (outcome.kind === "refused") {
+          setMixPhase("refused"); // nothing to register — the lesson IS the reveal
+          return;
+        }
+        setMixPhase("revealed");
+        if (outcome.kind === "forged") {
+          // Register the compound card AND the formula to the Grimoire.
+          onMix?.(outcome.card.id, outcome.card.formula);
+        } else {
+          onMix?.(MIX_FORGED_ID); // register the new card to the Grimoire
+        }
+      },
+      outcome.kind === "refused" ? 1500 : 2600,
+    ); // a refusal fizzles sooner
   };
   const resetMix = () => {
     if (mixTimerRef.current) {
@@ -429,9 +529,7 @@ export function CrystalAR({
       // whole screen. CSS `fixed inset-0` is the reliable part; native
       // requestFullscreen (best-effort) additionally hides the browser chrome.
       setFullscreen(true);
-      await new Promise<void>((r) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => r())),
-      );
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
       try {
         await container.requestFullscreen?.();
       } catch {
@@ -446,9 +544,12 @@ export function CrystalAR({
       const mindar = new MindARThree({
         container,
         imageTargetSrc: MIND_SRC,
-        // Track every card at once (MindAR defaults to 1) so two element models
-        // can appear together — which is what unlocks the "Alche-mix" button.
-        maxTrack: AR_ELEMENTS.length,
+        // Track two cards at once (MindAR defaults to 1) so two element models
+        // can appear together — which is what unlocks the "Alche-mix" button —
+        // plus ONE more so a third card can be detected and refused (see
+        // MAX_CARDS / applyCap). Never AR_ELEMENTS.length: every tracked target
+        // costs CPU every frame.
+        maxTrack: MAX_CARDS + 1,
         // Disable MindAR's own scanning-laser + loading overlays — we render our
         // own status UI, and MindAR's overlay otherwise lingers on the page
         // after the session stops.
@@ -494,8 +595,12 @@ export function CrystalAR({
         const points = new THREE.Points(
           geo,
           new THREE.PointsMaterial({
-            color, size: 0.028, transparent: true, opacity: 1,
-            blending: THREE.AdditiveBlending, depthWrite: false,
+            color,
+            size: 0.028,
+            transparent: true,
+            opacity: 1,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
           }),
         );
         group.add(points);
@@ -510,9 +615,14 @@ export function CrystalAR({
           const attr = b.points.geometry.getAttribute("position") as THREE.BufferAttribute;
           for (let i = 0; i < b.velocities.length; i++) {
             const v = b.velocities[i];
-            attr.setXYZ(i, attr.getX(i) + v.x * BURST_DT, attr.getY(i) + v.y * BURST_DT, attr.getZ(i) + v.z * BURST_DT);
+            attr.setXYZ(
+              i,
+              attr.getX(i) + v.x * BURST_DT,
+              attr.getY(i) + v.y * BURST_DT,
+              attr.getZ(i) + v.z * BURST_DT,
+            );
             v.multiplyScalar(0.965); // air drag
-            v.z -= 0.5 * BURST_DT;   // gentle gravity back toward the card
+            v.z -= 0.5 * BURST_DT; // gentle gravity back toward the card
           }
           attr.needsUpdate = true;
           const mat = b.points.material as THREE.PointsMaterial;
@@ -529,6 +639,7 @@ export function CrystalAR({
       // ── One anchor per element card ──────────────────────────────────────
       interface Tracked {
         el: ARElement;
+        group: THREE.Group; // the MindAR anchor group (bursts live here)
         spinner: THREE.Group;
         model: THREE.Object3D | null; // the currently-tappable model
         infoPanel: THREE.Mesh | null;
@@ -540,23 +651,86 @@ export function CrystalAR({
         humanoidHolder: THREE.Group | null;
         humanoid: THREE.Object3D | null;
         revealing: boolean; // dissolve in progress
-        revealT: number;    // 0..1 dissolve progress
-        done: boolean;      // humanoid fully shown
+        revealT: number; // 0..1 dissolve progress
+        done: boolean; // humanoid fully shown
         // Skeletal animation (rigged GLBs): one mixer per model that ships clips,
         // ticked every frame in the render loop.
         mixers: THREE.AnimationMixer[];
+        // On-demand lifecycle. `gen` bumps on every load/unload so a stale
+        // loader callback (card lost, then unloaded, mid-download) is ignored.
+        load: "idle" | "loading" | "ready";
+        gen: number;
+        unloadTimer: number | null;
+        ensureLoaded: () => void;
+        unload: () => void;
       }
       const REVEAL_DUR = 0.8; // seconds for the crystal → humanoid cross-dissolve
       const loader = new GLTFLoader();
-      const visibleAnchors = new Set<number>();
+      // Anchor indices currently in frame, in the order they were found. The
+      // first MAX_CARDS are "active" (drawn, mixable); the rest are refused.
+      const inFrame: number[] = [];
+      // First-find ceremony: sparks, chime, and the Grimoire claim. Runs when a
+      // card becomes ACTIVE (not merely detected), so a refused third card isn't
+      // claimed until it actually gets its model.
+      const summon = (t: Tracked) => {
+        if (t.summoned) return;
+        t.summoned = true;
+        spawnBurst(t.group, 0xffd873, 130); // gold sparks
+        spawnBurst(t.group, 0x34d399, 70); // emerald sparks
+        playChime();
+        onFound?.(t.el.key);
+        // Two-stage elements wait for a TAP to transform (see onPointerDown).
+      };
+      // Re-derive who gets drawn from `inFrame`. Called on every found/lost.
+      const applyCap = () => {
+        inFrame.forEach((idx, pos) => {
+          const t = tracked[idx];
+          const active = pos < MAX_CARDS;
+          t.spinner.visible = active;
+          if (active) {
+            if (t.unloadTimer) {
+              window.clearTimeout(t.unloadTimer);
+              t.unloadTimer = null;
+            }
+            t.ensureLoaded(); // no-op once loaded
+            visibleSymbolsRef.current.add(t.el.symbol);
+            summon(t);
+          } else {
+            visibleSymbolsRef.current.delete(t.el.symbol);
+            if (t.infoPanel?.visible) {
+              t.infoPanel.visible = false;
+              setInfoOpen(false);
+            }
+          }
+        });
+        setVisibleCount(Math.min(inFrame.length, MAX_CARDS));
+        const over = inFrame.length > MAX_CARDS;
+        setTooMany(over);
+        if (!over) setTooManyDismissed(false);
+      };
       const tracked: Tracked[] = AR_ELEMENTS.map((el, i) => {
         const anchor = mindar.addAnchor(i);
         const spinner = new THREE.Group(); // turntable wrapper (spins the model)
         anchor.group.add(spinner);
         const t: Tracked = {
-          el, spinner, model: null, infoPanel: null, summoned: false,
-          crystalHolder: null, humanoidHolder: null, humanoid: null,
-          revealing: false, revealT: 0, done: false, mixers: [],
+          el,
+          group: anchor.group,
+          spinner,
+          model: null,
+          infoPanel: null,
+          summoned: false,
+          crystalHolder: null,
+          humanoidHolder: null,
+          humanoid: null,
+          revealing: false,
+          revealT: 0,
+          done: false,
+          mixers: [],
+          load: "idle",
+          gen: 0,
+          unloadTimer: null,
+          ensureLoaded: () => {},
+          unload: () => {}, // assigned below
         };
 
         // The floating info card is added to the anchor (not the spinner) so it
@@ -570,12 +744,13 @@ export function CrystalAR({
           t.infoPanel = infoPanel;
         };
         // Surface WHICH file failed and WHY — a 404 vs a decode error need
-        // different fixes, and all models load eagerly so the failing one isn't
-        // necessarily the card you're pointing at.
+        // different fixes (the humanoid loads right after the crystal, so the
+        // failing file isn't necessarily the model you can see).
         const errFor = (path: string) => (err: unknown) => {
           const detail =
-            err instanceof Error ? err.message
-            : (err as { message?: string })?.message ?? String(err);
+            err instanceof Error
+              ? err.message
+              : ((err as { message?: string })?.message ?? String(err));
           console.error(`[CrystalAR] model load failed: ${path}`, err);
           setError(`Could not load ${path}${detail ? ` — ${detail}` : ""}`);
           setStatus("error");
@@ -588,63 +763,172 @@ export function CrystalAR({
           t.mixers.push(mixer);
         };
 
-        if (el.reveal) {
-          // Stage one: the crystal, shown immediately.
-          loader.load(el.reveal.crystal, (gltf: GLTF) => {
-            const holder = seatModel(gltf.scene);
-            t.spinner.add(holder);
-            t.crystalHolder = holder;
-            t.model = gltf.scene;
-            playClips(gltf.scene, gltf.animations);
-            addInfoPanel(holder.position.z * 2); // position.z === height / 2
-          }, undefined, errFor(el.reveal.crystal));
-          // Stage two: the humanoid, staged hidden until the dissolve begins. Its
-          // animation loops from load; it's simply not visible until the reveal.
-          loader.load(el.reveal.humanoid, (gltf: GLTF) => {
-            const holder = seatModel(gltf.scene);
-            holder.visible = false;
-            setModelOpacity(gltf.scene, 0);
-            t.spinner.add(holder);
-            t.humanoidHolder = holder;
-            t.humanoid = gltf.scene;
-            playClips(gltf.scene, gltf.animations);
-          }, undefined, errFor(el.reveal.humanoid));
-        } else {
-          // Single model (the original behaviour).
-          const path = baseModelSrc(el);
-          loader.load(path, (gltf: GLTF) => {
-            const holder = seatModel(gltf.scene);
-            t.spinner.add(holder);
-            t.model = gltf.scene;
-            playClips(gltf.scene, gltf.animations);
-            addInfoPanel(holder.position.z * 2);
-          }, undefined, errFor(path));
-        }
+        // ── On-demand loading ────────────────────────────────────────────
+        // Nothing is parsed or uploaded to the GPU until this card goes ACTIVE
+        // (applyCap). The bytes are usually already in the HTTP / service-worker
+        // cache thanks to prefetchModels() below, so the wait is parse + upload
+        // (well under a second per model on a recent phone); on a cold cache the
+        // "Summoning…" pill covers the download.
+        const stillWanted = (gen: number) => mindarRef.current === mindar && t.gen === gen;
+        t.ensureLoaded = () => {
+          if (t.load !== "idle") return;
+          t.load = "loading";
+          const gen = ++t.gen;
+          setLoadingNames((n) => (n.includes(el.name) ? n : [...n, el.name]));
+          const shown = () => {
+            t.load = "ready";
+            setLoadingNames((n) => n.filter((x) => x !== el.name));
+          };
+          const failed = (path: string) => (err: unknown) => {
+            if (!stillWanted(gen)) return;
+            t.load = "idle"; // let the next find retry
+            setLoadingNames((n) => n.filter((x) => x !== el.name));
+            errFor(path)(err);
+          };
+          const reveal = el.reveal; // captured: TS can't narrow `el.reveal` inside the callbacks
+          if (reveal) {
+            // Stage one: the crystal — shown as soon as it lands.
+            loader.load(
+              reveal.crystal,
+              (gltf: GLTF) => {
+                if (!stillWanted(gen)) {
+                  disposeObject(gltf.scene);
+                  return;
+                }
+                const holder = seatModel(gltf.scene);
+                t.spinner.add(holder);
+                t.crystalHolder = holder;
+                t.model = gltf.scene;
+                playClips(gltf.scene, gltf.animations);
+                addInfoPanel(holder.position.z * 2); // position.z === height / 2
+                shown();
+                // Stage two: the humanoid, fetched right after so it's ready by the
+                // time the student taps. Staged hidden until the dissolve begins.
+                loader.load(
+                  reveal.humanoid,
+                  (gltf2: GLTF) => {
+                    if (!stillWanted(gen)) {
+                      disposeObject(gltf2.scene);
+                      return;
+                    }
+                    const h = seatModel(gltf2.scene);
+                    h.visible = false;
+                    setModelOpacity(gltf2.scene, 0);
+                    t.spinner.add(h);
+                    t.humanoidHolder = h;
+                    t.humanoid = gltf2.scene;
+                    playClips(gltf2.scene, gltf2.animations);
+                  },
+                  undefined,
+                  (err) => {
+                    if (stillWanted(gen)) errFor(reveal.humanoid)(err);
+                  },
+                );
+              },
+              undefined,
+              failed(reveal.crystal),
+            );
+          } else {
+            // Single model (the original behaviour).
+            const path = baseModelSrc(el);
+            loader.load(
+              path,
+              (gltf: GLTF) => {
+                if (!stillWanted(gen)) {
+                  disposeObject(gltf.scene);
+                  return;
+                }
+                const holder = seatModel(gltf.scene);
+                t.spinner.add(holder);
+                t.model = gltf.scene;
+                playClips(gltf.scene, gltf.animations);
+                addInfoPanel(holder.position.z * 2);
+                shown();
+              },
+              undefined,
+              failed(path),
+            );
+          }
+        };
+        // Drop the model(s) and free their GPU memory. The card comes back as
+        // a fresh crystal next time (the reveal is a tap away again); the
+        // first-find claim (`summoned`) is kept — it's once per session.
+        t.unload = () => {
+          t.gen++;
+          if (t.unloadTimer) {
+            window.clearTimeout(t.unloadTimer);
+            t.unloadTimer = null;
+          }
+          [...t.spinner.children].forEach((c) => {
+            t.spinner.remove(c);
+            disposeObject(c);
+          });
+          t.mixers.forEach((m) => m.stopAllAction());
+          t.mixers = [];
+          t.crystalHolder = t.humanoidHolder = t.humanoid = t.model = null;
+          t.revealing = false;
+          t.revealT = 0;
+          t.done = false;
+          if (t.infoPanel?.visible) {
+            t.infoPanel.visible = false;
+            setInfoOpen(false);
+          }
+          if (t.load === "loading") setLoadingNames((n) => n.filter((x) => x !== el.name));
+          t.load = "idle";
+        };
 
         anchor.onTargetFound = () => {
-          visibleAnchors.add(i);
-          visibleSymbolsRef.current.add(el.symbol);
-          setVisibleCount(visibleAnchors.size);
-          setStatus("found");
-          setFoundName(el.name);
-          if (!t.summoned) {
-            t.summoned = true;
-            spawnBurst(anchor.group, 0xffd873, 130); // gold sparks
-            spawnBurst(anchor.group, 0x34d399, 70);  // emerald sparks
-            playChime();
-            onFound?.(el.key);
-            // Two-stage elements wait for a TAP to transform (see onPointerDown).
+          if (!inFrame.includes(i)) inFrame.push(i);
+          applyCap();
+          // Name the card only if it actually got a model; a refused third card
+          // shouldn't announce itself as "summoned".
+          if (inFrame.indexOf(i) < MAX_CARDS) {
+            setStatus("found");
+            setFoundName(el.name);
           }
         };
         anchor.onTargetLost = () => {
-          visibleAnchors.delete(i);
-          visibleSymbolsRef.current.delete(el.symbol);
-          setVisibleCount(visibleAnchors.size);
-          if (visibleAnchors.size === 0) setStatus("scanning");
+          const at = inFrame.indexOf(i);
+          if (at >= 0) inFrame.splice(at, 1);
+          applyCap(); // a waiting third card is promoted here, if any
+          if (inFrame.length === 0) setStatus("scanning");
+          // Free the model if the card stays away (a re-find cancels this).
+          if (t.unloadTimer) window.clearTimeout(t.unloadTimer);
+          t.unloadTimer = window.setTimeout(() => {
+            t.unloadTimer = null;
+            if (!inFrame.includes(i)) t.unload();
+          }, UNLOAD_AFTER_MS);
         };
 
         return t;
       });
+
+      // ── Background prefetch ────────────────────────────────────────────
+      // Warm the cache while the student is still aiming: crystals first (they
+      // show first), then humanoids, ONE AT A TIME so it never competes with
+      // the model a student is actually waiting on. Only bytes move — nothing
+      // is parsed or uploaded to the GPU until a card is seen (ensureLoaded).
+      // Served from /3d-models/, which the service worker also caches, so a
+      // return visit skips the network entirely.
+      const prefetchAbort = new AbortController();
+      void (async () => {
+        const urls = [
+          ...AR_ELEMENTS.map((e) => e.reveal?.crystal ?? baseModelSrc(e)),
+          ...AR_ELEMENTS.flatMap((e) => (e.reveal ? [e.reveal.humanoid] : [])),
+        ];
+        for (const url of urls) {
+          if (prefetchAbort.signal.aborted) return;
+          try {
+            const res = await fetch(url, {
+              signal: prefetchAbort.signal,
+              priority: "low",
+            } as RequestInit);
+            await res.arrayBuffer(); // drain so the browser commits it to cache
+          } catch {
+            /* best effort — a real load will report its own error */
+          }
+        }
+      })();
 
       // Tapping, in priority order: close an open info card → transform a
       // not-yet-revealed crystal into its humanoid → toggle a model's info card.
@@ -664,6 +948,7 @@ export function CrystalAR({
           }
         }
         for (const t of tracked) {
+          if (!t.spinner.visible) continue; // refused third card — not tappable
           if (t.model && raycaster.intersectObject(t.model, true).length) {
             // First tap on a two-stage crystal starts the dissolve into the
             // humanoid (the dissolve itself runs in the animation loop); it does
@@ -674,7 +959,9 @@ export function CrystalAR({
               return;
             }
             const open = !(t.infoPanel?.visible ?? false);
-            tracked.forEach((o) => { if (o.infoPanel) o.infoPanel.visible = false; });
+            tracked.forEach((o) => {
+              if (o.infoPanel) o.infoPanel.visible = false;
+            });
             if (t.infoPanel) t.infoPanel.visible = open;
             setInfoOpen(open);
             return;
@@ -693,6 +980,8 @@ export function CrystalAR({
       cleanupRef.current = () => {
         renderer.domElement.removeEventListener("pointerdown", onPointerDown);
         document.removeEventListener("fullscreenchange", onFsChange);
+        prefetchAbort.abort();
+        tracked.forEach((t) => t.unload()); // give the GPU memory back on stop
       };
 
       await mindar.start(); // getUserMedia + tracking (needs a user gesture → this runs from a click)
@@ -725,7 +1014,11 @@ export function CrystalAR({
       // rewrites the video's inline pixel sizing.
       const nudgeResize = () => {
         if (mindarRef.current === mindar) {
-          try { mindar.resize(); } catch { /* session ending — ignore */ }
+          try {
+            mindar.resize();
+          } catch {
+            /* session ending — ignore */
+          }
           coverVideo();
         }
       };
@@ -768,7 +1061,10 @@ export function CrystalAR({
             t.revealing = false;
             t.done = true;
             if (t.crystalHolder) t.crystalHolder.visible = false;
-            if (t.humanoid) { setModelOpacity(t.humanoid, 1); t.model = t.humanoid; }
+            if (t.humanoid) {
+              setModelOpacity(t.humanoid, 1);
+              t.model = t.humanoid;
+            }
           }
         });
         tracked.forEach((t) => {
@@ -801,9 +1097,9 @@ export function CrystalAR({
       ref={containerRef}
       className={
         fullscreen
-          // inset-0 alone sizes the fixed box to the *visible* viewport;
-          // h-screen (100vh) would overshoot it on phones with dynamic URL bars.
-          ? "fixed inset-0 z-[60] overflow-hidden bg-slate-sunken"
+          ? // inset-0 alone sizes the fixed box to the *visible* viewport;
+            // h-screen (100vh) would overshoot it on phones with dynamic URL bars.
+            "fixed inset-0 z-[60] overflow-hidden bg-slate-sunken"
           : "relative w-full overflow-hidden rounded-2xl bg-slate-sunken"
       }
       // `isolation: isolate` gives this panel its own stacking context so MindAR's
@@ -860,7 +1156,12 @@ export function CrystalAR({
       {(status === "scanning" || status === "found") && (
         <>
           <div className="pointer-events-none absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-sunken/80 px-3 py-1.5 text-xs backdrop-blur">
-            {status === "found" ? (
+            {loadingNames.length > 0 ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />
+                <span className="text-gold">Summoning {loadingNames[0]}…</span>
+              </>
+            ) : status === "found" ? (
               <>
                 <Sparkles className="h-3.5 w-3.5 text-gold" />
                 <span className="text-gold">{foundName || "Element"} summoned</span>
@@ -883,12 +1184,14 @@ export function CrystalAR({
           {/* Tap hint — only once a model is on-screen. */}
           {status === "found" && (
             <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-sunken/80 px-3 py-1.5 text-xs text-parchment/80 backdrop-blur">
-              {infoOpen ? "Tap the card to close the info" : "Tap the model to inspect · ✕ to claim your discovery"}
+              {infoOpen
+                ? "Tap the card to close the info"
+                : "Tap the model to inspect · ✕ to claim your discovery"}
             </div>
           )}
 
           {/* Two cards on screen at once → offer to mix them. */}
-          {mixPhase === "idle" && visibleCount >= 2 && (
+          {mixPhase === "idle" && visibleCount >= 2 && !tooMany && (
             <button
               onClick={startMix}
               className="animate-pulse-ring absolute bottom-16 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-gradient-to-r from-wraith to-emerald-elixir px-6 py-3 font-semibold text-white shadow-lg transition hover:brightness-110"
@@ -904,6 +1207,48 @@ export function CrystalAR({
             className="pointer-events-none absolute bottom-3 right-3 z-10 h-8 w-auto opacity-70 drop-shadow-lg sm:h-10"
           />
         </>
+      )}
+
+      {/* ── Too many cards: a forging takes exactly two ── */}
+      {tooMany && !tooManyDismissed && (
+        <div
+          role="alertdialog"
+          aria-live="assertive"
+          className="absolute inset-0 z-30 flex items-center justify-center bg-slate-sunken/80 p-6 backdrop-blur-sm"
+        >
+          <div
+            className="animate-card-pop flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl p-6 text-center shadow-2xl"
+            style={{
+              background:
+                "linear-gradient(160deg, color-mix(in oklab, var(--color-crimson) 14%, transparent), color-mix(in oklab, var(--color-slate-sunken) 96%, transparent))",
+              border: "1.5px solid color-mix(in oklab, var(--color-crimson) 50%, transparent)",
+              boxShadow: "0 0 60px -18px var(--color-crimson)",
+            }}
+          >
+            <span
+              className="flex h-12 w-12 items-center justify-center rounded-full"
+              style={{
+                background: "color-mix(in oklab, var(--color-crimson) 18%, transparent)",
+                border: "1px solid color-mix(in oklab, var(--color-crimson) 40%, transparent)",
+              }}
+            >
+              <AlertTriangle className="h-6 w-6 text-crimson" />
+            </span>
+            <p className="font-ui font-medium text-lg text-parchment">
+              Only two cards may be present in the forging
+            </p>
+            <p className="text-sm text-parchment/70">
+              The cauldron takes exactly two elements. Take one card out of the frame to continue —
+              the first two you showed stay summoned.
+            </p>
+            <button
+              onClick={() => setTooManyDismissed(true)}
+              className="mt-1 rounded-full border border-parchment/25 px-4 py-2 text-sm text-parchment transition hover:bg-parchment/10"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
       )}
 
       {/* ── Mix ceremony: swirling Bohr atom ── */}
@@ -954,7 +1299,10 @@ export function CrystalAR({
               <span
                 className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] tracking-[0.15em] uppercase"
                 style={{
-                  color: mixOutcome.card.bond === "ionic" ? "var(--color-gold)" : "var(--color-emerald-elixir)",
+                  color:
+                    mixOutcome.card.bond === "ionic"
+                      ? "var(--color-gold)"
+                      : "var(--color-emerald-elixir)",
                   background:
                     mixOutcome.card.bond === "ionic"
                       ? "color-mix(in oklab, var(--color-gold) 14%, transparent)"

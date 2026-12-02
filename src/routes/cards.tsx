@@ -63,7 +63,14 @@ export const Route = createFileRoute("/cards")({
 });
 
 const ACCENT = "var(--color-gold)";
-const CARD_COLOR: Record<string, string> = { alchemix: "#d4b25a", helium: "#60a5fa" };
+const CARD_COLOR: Record<string, string> = {
+  alchemix: "#d4b25a",
+  helium: "#60a5fa",
+  hydrogen: "#60a5fa",
+  lithium: "#fb7185",
+  boron: "#f59e0b",
+  oxygen: "#f87171",
+};
 
 function Grimoire() {
   const { uid, profile } = useUserProfile();
@@ -115,7 +122,11 @@ function Grimoire() {
                   boxShadow: `0 10px 34px -18px ${color}`,
                 }}
               >
-                <img src={el.image} alt={`${el.name} card`} className="h-full w-full object-cover" />
+                <img
+                  src={el.image}
+                  alt={`${el.name} card`}
+                  className="h-full w-full object-cover"
+                />
                 <span
                   className="absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[9px] tracking-[0.12em] uppercase backdrop-blur"
                   style={{
